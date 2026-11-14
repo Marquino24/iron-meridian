@@ -3,7 +3,7 @@
 // { tables: { games: [], … }, users: { jwt: userId }, rpc: { name(args) } }.
 // It covers the query shapes the function uses: select / eq / in / order /
 // limit / maybeSingle / single, insert, upsert (by primary key), update.
-const PK = { games: ['id'], game_players: ['game_id', 'user_id'], game_states: ['game_id'], game_views: ['game_id', 'nation_id'], game_commands: ['id'] };
+const PK = { games: ['id'], game_players: ['game_id', 'user_id'], game_states: ['game_id'], game_views: ['game_id', 'nation_id'], game_commands: ['id'], game_events: ['id'], push_subscriptions: ['endpoint'] };
 
 export function createClient() {
   const db = globalThis.__FAKE_DB__;
@@ -27,6 +27,7 @@ export function createClient() {
         return { data: null, error: null };
       }
       if (q.op === 'update') { for (const row of rows()) Object.assign(row, q.payload); return { data: null, error: null }; }
+      if (q.op === 'delete') { const gone = new Set(rows()); db.tables[name] = table(name).filter((row) => !gone.has(row)); return { data: null, error: null }; }
       const r = structuredClone(rows());
       return { data: single ? r[0] ?? null : r, error: null };
     };
@@ -39,6 +40,7 @@ export function createClient() {
       insert(p) { q.op = 'insert'; q.payload = p; return api; },
       upsert(p) { q.op = 'upsert'; q.payload = p; return api; },
       update(p) { q.op = 'update'; q.payload = p; return api; },
+      delete() { q.op = 'delete'; return api; },
       maybeSingle() { return Promise.resolve(run(true)); },
       single() { return Promise.resolve(run(true)); },
       then(res, rej) { return Promise.resolve(run(false)).then(res, rej); },

@@ -11,6 +11,14 @@ const must = ({ data, error }: { data: any; error: any }) => {
   return data;
 };
 
+/** Devices to notify after a tick (public.push_targets: offline players, one push per 30 min). */
+export async function pushTargets(db: Client, game: string, nations: number[]) {
+  return must(await db.rpc('push_targets', { g: game, nations })) ?? [];
+}
+export async function dropDevice(db: Client, endpoint: string) {
+  must(await db.from('push_subscriptions').delete().eq('endpoint', endpoint));
+}
+
 export class SupabaseStore {
   constructor(private db: Client) {}
 
@@ -32,7 +40,7 @@ export class SupabaseStore {
     return must(await this.db.from('game_commands').select('*').eq('game_id', id).eq('status', 'pending').order('id').limit(500));
   }
 
-  async save(id: string, { state, tick, views, game, commands, aiPlayers }: any) {
+  async save(id: string, { state, tick, views, game, commands, aiPlayers, events = [] }: any) {
     must(await this.db.from('game_states').upsert({ game_id: id, tick, state, updated_at: new Date().toISOString() }));
     if (views.length) {
       must(await this.db.from('game_views').upsert(views.map((v: any) => ({ game_id: id, nation_id: v.nation, tick, state: v.state, updated_at: new Date().toISOString() }))));
@@ -43,6 +51,12 @@ export class SupabaseStore {
       must(await this.db.from('game_commands').update({ status: 'rejected', tick, result: c.result }).eq('id', c.id));
     }
     if (aiPlayers.length) must(await this.db.from('game_players').update({ ai_controlled: true }).eq('game_id', id).in('user_id', aiPlayers));
+    // What happened to each player (step 14), before the games row so a client
+    // that hears about the tick finds them; old ones are pruned.
+    if (events.length) {
+      must(await this.db.from('game_events').insert(events.map((e: any) => ({ game_id: id, nation_id: e.nation, tick, kind: e.kind, text: e.text, data: e.data ?? {}, game_time: e.at }))));
+      if (tick % 50 === 0) must(await this.db.rpc('prune_events', { g: id }));
+    }
     // Last: the games row (its tick is what clients listen to).
     must(await this.db.from('games').update(game).eq('id', id));
   }

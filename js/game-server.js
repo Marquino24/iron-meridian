@@ -211,7 +211,7 @@ export async function tickGame(store, gameId, { now = Date.now(), maxHours = MAX
   await store.save(gameId, { state: full, tick: gameCols.tick, views, game: gameCols, commands: results, aiPlayers: quiet.map((p) => p.user_id), events });
   lap('write');
   return {
-    status: over ? 'finished' : 'running', tick: gameCols.tick, hours: Math.round(hours * 100) / 100, owed: Math.round(owed * 100) / 100,
+    status: over ? 'finished' : 'running', name: game.name, tick: gameCols.tick, hours: Math.round(hours * 100) / 100, owed: Math.round(owed * 100) / 100,
     applied: results.filter((r) => r.status === 'applied').length, rejected: results.filter((r) => r.status === 'rejected').length,
     humans: [...humans], events: events.length,
     // One line per player who has news (push notifications, supabase/functions/tick).

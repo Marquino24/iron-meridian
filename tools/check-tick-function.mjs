@@ -35,6 +35,13 @@ globalThis.__FAKE_DB__ = {
       return { data: true, error: null };
     },
     finish_tick: () => { leaseUntil = 0; return { data: null, error: null }; },
+    prune_events: () => ({ data: null, error: null }),
+    // push_targets as in docs/supabase-multiplayer-14.sql: players away for 3+ minutes with a device.
+    push_targets: ({ nations }) => {
+      const db = globalThis.__FAKE_DB__.tables;
+      const away = db.game_players.filter((p) => nations.includes(p.nation_id) && Date.now() - Date.parse(p.last_seen) > 180000);
+      return { data: away.flatMap((p) => (db.push_subscriptions ?? []).filter((s) => s.user_id === p.user_id).map((s) => ({ nation_id: p.nation_id, ...s }))), error: null };
+    },
   },
 };
 Deno.env.set('SUPABASE_URL', 'http://fake');
@@ -81,6 +88,32 @@ for (let i = 0; i < 6; i++) {
 }
 times.sort((a, b) => a - b);
 check(r.body.hours === 30, `scheduled ticks of 30 game hours: median ${times[3]} ms, max ${times[5]} ms (Deno, this machine; Supabase's numbers come from the deployed function)`);
+
+// Step 14: a proposal from alice to bob, who is away with a device that accepts push.
+const { generateVapidKeys, b64u } = await import('../js/web-push.js');
+const vapid = await generateVapidKeys();
+Deno.env.set('VAPID_PUBLIC_KEY', vapid.publicKey);
+Deno.env.set('VAPID_PRIVATE_KEY', vapid.privateKey);
+const uaKeys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+const pushes = [];
+let pushStatus = 201;
+Deno.serve({ port: 8001 }, async (req) => { pushes.push({ headers: Object.fromEntries(req.headers), bytes: (await req.arrayBuffer()).byteLength }); return new Response(null, { status: pushStatus }); });
+db.push_subscriptions = [{ endpoint: 'http://localhost:8001/push/bob', user_id: 'bob', p256dh: b64u(await crypto.subtle.exportKey('raw', uaKeys.publicKey)), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) }];
+db.game_players.find((p) => p.user_id === 'bob').last_seen = new Date(Date.now() - 600000).toISOString();
+db.game_commands.push({ id: 10, game_id: GAME, user_id: 'alice', nation_id: DE, kind: 'treaty.propose', payload: { nation: FR, type: 'nap' }, status: 'pending' });
+db.games[0].ticked_at = new Date(Date.now() - 60000).toISOString();
+r = await call({ game: GAME }, { 'x-tick-secret': 'test-secret-123' });
+const ev = (db.game_events ?? []).filter((e) => e.nation_id === FR && e.kind === 'proposal');
+check(r.status === 200 && ev.length === 1 && /Germany \(a player\) sent you a non-aggression pact/.test(ev[0].text), `event stored for bob: "${ev[0]?.text}"`);
+check(Array.isArray(db.games[0].alliances), 'games.alliances written');
+check(r.body.push?.sent === 1 && pushes.length === 1, `bob is away: one push sent (${JSON.stringify(r.body.push)})`);
+check(pushes[0]?.headers['content-encoding'] === 'aes128gcm' && /^vapid t=/.test(pushes[0]?.headers.authorization ?? '') && pushes[0].bytes > 100, `the push: aes128gcm, VAPID, ${pushes[0]?.bytes} bytes`);
+// The device went away (410): the subscription is deleted.
+pushStatus = 410;
+db.game_commands.push({ id: 11, game_id: GAME, user_id: 'alice', nation_id: DE, kind: 'treaty.propose', payload: { nation: FR, type: 'passage' }, status: 'pending' });
+db.games[0].ticked_at = new Date(Date.now() - 60000).toISOString();
+r = await call({ game: GAME }, { 'x-tick-secret': 'test-secret-123' });
+check(r.body.push?.gone === 1 && db.push_subscriptions.length === 0, 'a device that answers 410 Gone is removed');
 
 console.log(failures ? `${failures} failure(s)` : 'all tick function checks passed');
 Deno.exit(failures ? 1 : 0);
