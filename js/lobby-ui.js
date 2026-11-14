@@ -14,7 +14,7 @@
 import { esc } from './ui-kit.js';
 import { ERAS, getEra, loadEraData } from './eras.js';
 import { generateMap } from './map.js';
-import { SPEEDS, INACTIVE_DAYS } from './lobby.js';
+import { SPEEDS, INACTIVE_DAYS, PROPOSAL_HOURS } from './lobby.js';
 
 const STATUS = { open: 'waiting for players', running: 'running', paused: 'paused', finished: 'ended' };
 
@@ -85,6 +85,8 @@ export class LobbyUI {
       <label>Speed <select name="speed">${speeds}</select></label>
       <label>Players <input name="players" type="number" min="2" max="20" value="10"></label>
       <label>Hand a quiet player's nation to the computer after <select name="inactive">${INACTIVE_DAYS.map((d) => `<option value="${d}" ${d === 7 ? 'selected' : ''}>${d} day${d === 1 ? '' : 's'}</option>`).join('')}</select></label>
+      <label>Proposals between players expire after <select name="proposals">${PROPOSAL_HOURS.map((h) => `<option value="${h}" ${h === 24 ? 'selected' : ''}>${h} hours</option>`).join('')}</select></label>
+      <label class="lobby-check"><input type="checkbox" name="filter"> Profanity filter in chat <small>(off by default; you can change it in the game)</small></label>
       ${this.message ? `<p class="lobby-msg bad" role="alert">${esc(this.message)}</p>` : ''}
       <div class="btn-row">
         <button type="submit" class="btn primary" ${this.busy ? 'disabled' : ''}>Create game</button>
@@ -102,7 +104,7 @@ export class LobbyUI {
     if (!(players >= 2 && players <= 20)) { this.message = 'Players: 2 to 20.'; return this.render(); }
     this.busy = true;
     try {
-      const g = await this.lobby.create({ name, era: String(f.get('era')), mapSeed: String(f.get('seed') ?? '').trim() || 'MP-1', minutesPerDay: Number(f.get('speed')), maxPlayers: players, inactiveDays: Number(f.get('inactive') ?? 7) });
+      const g = await this.lobby.create({ name, era: String(f.get('era')), mapSeed: String(f.get('seed') ?? '').trim() || 'MP-1', minutesPerDay: Number(f.get('speed')), maxPlayers: players, inactiveDays: Number(f.get('inactive') ?? 7), proposalHours: Number(f.get('proposals') ?? 24), chatFilter: f.get('filter') === 'on' });
       this.message = '';
       this.busy = false;
       await this.openGame({ ...g, players: 0, mine: false });

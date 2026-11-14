@@ -250,6 +250,11 @@
           </div>
           <p class="setting-note" id="help-note" role="status"></p>
         </fieldset>
+        <fieldset id="push-setting" hidden>
+          <legend>Multiplayer notifications</legend>
+          <div class="help-btns"><button type="button" class="btn small" id="push-toggle">Notify me while I'm away</button></div>
+          <p class="setting-note" id="push-note" role="status">Browser notifications on this device for wars, attacks, lost land, proposals and the end of a game, when you aren't in the game. At most one every 30 minutes. On iPhone and iPad, add Iron Meridian to your Home Screen first.</p>
+        </fieldset>
         <button type="button" class="link-btn" id="settings-reset">Reset to defaults</button>
         <p class="setting-note credits">Flags: <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a> by Panayiotis Lipiridis (MIT) for today's flags; historical flags from Wikimedia Commons (licenses listed in docs/FLAGS.md, mostly public domain). Nations with no known flag for their date show generated heraldry on a shield. WWII Germany flies the black-white-red tricolor, not the swastika flag. Province names: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> (public domain) and, for the Roman era, <a href="https://pleiades.stoa.org" target="_blank" rel="noopener">Pleiades</a> (CC BY 3.0); see docs/NAMES.md.</p>
       </form>
@@ -309,6 +314,9 @@
           <h3>Multiplayer (beta)</h3>
           <p>Multiplayer games live on a server and keep running while you're away: other players and the computer keep playing, so check in now and then.</p>
           <p>Your orders show as <b>pending</b> until the server applies them, usually within a few seconds, at most a few minutes. If you stay away too long, the computer runs your nation until you return.</p>
+          <p><b>Other players:</b> the Diplomacy window marks nations people play. Treaties, trades, calls to war and peace terms you send them wait for their answer, under <b>Pending proposals</b>, and expire if ignored (24 hours unless the game's creator chose otherwise).</p>
+          <p><b>Chat:</b> the Chat button in the game bar: everyone, your allies, or one player in private. The game's creator can turn on a profanity filter and mute players.</p>
+          <p><b>While you were away:</b> when you come back, a summary of what happened to you comes first. Turn on notifications in Settings to hear about wars, attacks and proposals while you're away.</p>
         </section>
       </div>
     </div>
@@ -349,6 +357,8 @@
   <section id="end-screen" class="report end-screen" hidden aria-label="Game over"></section>
   <section id="peace-window" class="report peace-window" hidden aria-label="Peace talks"></section>
   <section id="diplo-modal" class="report diplo" hidden></section>
+  <section id="away-modal" class="report away" hidden aria-label="While you were away"></section>
+  <section id="chat-panel" class="chat-panel" hidden aria-label="Chat"></section>
   <section id="tutorial-offer" class="report tut-modal" hidden aria-label="Tutorial">
     <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tut-offer-title">
       <div class="eyebrow">FIRST GAME?</div>

@@ -4,7 +4,10 @@
  *   - An AI offering white peace: Accept / Decline.
  *   - AI proposals (step 7A): a treaty, a trade, or joining its war — Accept / Decline.
  *   - Your alliance calling you into a defensive war: an alert.
- * Alerts queue up if several arrive at once.
+ *   - (Step 14) Proposals and peace terms from another player in a multiplayer
+ *     game: who sent it and when it expires; the answer goes to the server.
+ * Alerts queue up if several arrive at once, and wait (hold) while the
+ * "while you were away" summary is up.
  */
 
 import { esc } from './ui-kit.js';
@@ -31,9 +34,10 @@ export class DiplomacyUI {
     state.events.on('diplomacy:proposal', (p) => { if (p.to === state.playerNationId) this.push({ kind: 'proposal', from: p.from, p }); });
     // Multiplayer: offers made on the server, with the server's ids (mp-client.js).
     state.events.on('mp:offer', (o) => {
-      if (o.kind === 'proposal') this.push({ kind: 'proposal', from: o.from, p: { ...o.p, offerId: o.id } });
-      else if (o.provinces) this.push({ kind: 'demand', from: o.from, provinces: o.provinces, offerId: o.id });
-      else this.push({ kind: 'peace', from: o.from, offerId: o.id });
+      const who = o.human ? { human: true, expires: o.expires } : {};
+      if (o.kind === 'proposal') this.push({ kind: 'proposal', from: o.from, p: { ...o.p, offerId: o.id }, ...who });
+      else if (o.provinces) this.push({ kind: 'demand', from: o.from, provinces: o.provinces, offerId: o.id, ...who });
+      else this.push({ kind: 'peace', from: o.from, offerId: o.id, ...who });
     });
     state.events.on('diplomacy:called', ({ leader, enemy }) => this.push({ kind: 'called', from: leader, enemy }));
     state.events.on('map:loaded', () => { this.queue = []; this.close(); });
@@ -46,7 +50,13 @@ export class DiplomacyUI {
   push(item) {
     if (!this.state.getNation(item.from)) return;
     this.queue.push(item);
-    if (!this.open) this.next();
+    if (!this.open && !this.held) this.next();
+  }
+
+  /** Hold popups (true) while another screen is up; release (false) shows the queue. */
+  hold(on) {
+    this.held = on;
+    if (!on && !this.open && this.queue.length) this.next();
   }
 
   next() {
@@ -72,6 +82,11 @@ export class DiplomacyUI {
     const Dp = this.sim.diplomacy;
     const op = Dp ? Dp.opinion(from, st.playerNationId) : null;
     const opLine = op ? `<dt>Their opinion of you</dt><dd class="${op.value >= 0 ? 'pos' : 'neg'}">${op.value > 0 ? '+' : ''}${op.value}</dd>` : '';
+    // A person sent it (multiplayer): their name, and how long the offer stays open.
+    const player = this.open.human ? st.mpPlayers?.get(from) : null;
+    const left = this.open.expires ? Math.max(0, this.open.expires - Date.now()) : 0;
+    const leftText = left >= 3600e3 ? `${Math.round(left / 3600e3)} h` : `${Math.max(1, Math.round(left / 60000))} min`;
+    const playerLine = this.open.human ? `<p class="diplo-player">From <b>${esc(player?.name ?? 'another player')}</b>, the player of ${esc(n.name)}.${this.open.expires ? ` Expires in ${leftText} if you don't answer.` : ''}</p>` : '';
     const bundle = (b) => Object.entries(b ?? {}).map(([k, v]) => `<span class="cost-chip"><i>${RESOURCES[k].icon}</i>${Math.round(v)} ${esc(this.sim.economy.set.labels[k])}</span>`).join(' ');
     if (kind === 'proposal' || kind === 'called') {
       const p = this.open.p;
@@ -97,8 +112,8 @@ export class DiplomacyUI {
         : `<button type="button" class="btn primary" data-diplo="accept">Accept</button><button type="button" class="btn ghost" data-diplo="decline">Decline</button>`;
       this.el.innerHTML = `<div class="report-card diplo-card proposal" role="alertdialog" aria-modal="true">
         <canvas class="diplo-flag" width="96" height="64"></canvas>
-        <div class="alert-kicker ${kind === 'called' ? '' : 'peace'}">${kind === 'called' ? '⚔ CALL TO ARMS' : '✉ PROPOSAL'}</div>
-        <h2>${title}</h2><p>${text}</p>
+        <div class="alert-kicker ${kind === 'called' ? '' : 'peace'}">${kind === 'called' ? '⚔ CALL TO ARMS' : this.open.human ? '✉ PROPOSAL FROM A PLAYER' : '✉ PROPOSAL'}</div>
+        <h2>${title}</h2>${playerLine}<p>${text}</p>
         <dl class="diplo-stats"><dt>Their army strength</dt><dd>${theirs}</dd><dt>Yours</dt><dd>${ours}</dd>${opLine}</dl>
         <div class="btn-row">${buttons}</div></div>`;
       drawFlag(this.el.querySelector('canvas').getContext('2d'), n.flag, 0, 0, 96, 64);
@@ -113,6 +128,13 @@ export class DiplomacyUI {
          <dl class="diplo-stats"><dt>Their army strength</dt><dd>${theirs}</dd><dt>Yours</dt><dd>${ours}</dd><dt>Their temperament</dt><dd>${esc(pers)}</dd></dl>
          <div class="btn-row"><button type="button" class="btn primary" data-diplo="ok">To arms</button>
            <button type="button" class="btn ghost" data-diplo="show">Show their capital</button></div>`
+      : kind === 'demand' && this.open.human
+        ? `<div class="alert-kicker">☮ PEACE TERMS FROM A PLAYER</div>
+         <h2>${esc(n.name)} offers peace on its terms</h2>${playerLine}
+         <p>Peace if you give up ${this.open.provinces.length} province${this.open.provinces.length === 1 ? '' : 's'} they hold: <b>${this.open.provinces.map((id) => esc(st.provinces[id].cityName ?? st.provinces[id].name)).join(', ')}</b>. Everything else taken in this war returns to its owner, and a ${TRUCE_DAYS}-day truce follows.</p>
+         <dl class="diplo-stats"><dt>Their army strength</dt><dd>${theirs}</dd><dt>Yours</dt><dd>${ours}</dd></dl>
+         <div class="btn-row"><button type="button" class="btn primary" data-diplo="accept">Accept terms</button>
+           <button type="button" class="btn ghost" data-diplo="decline">Fight on</button></div>`
       : kind === 'demand'
         ? `<div class="alert-kicker">☮ PEACE TERMS</div>
          <h2>${esc(n.name)} demands peace on its terms</h2>
@@ -120,8 +142,8 @@ export class DiplomacyUI {
          <dl class="diplo-stats"><dt>Their army strength</dt><dd>${theirs}</dd><dt>Yours</dt><dd>${ours}</dd></dl>
          <div class="btn-row"><button type="button" class="btn primary" data-diplo="accept">Accept terms</button>
            <button type="button" class="btn ghost" data-diplo="decline">Fight on</button></div>`
-      : `<div class="alert-kicker peace">☮ PEACE OFFER</div>
-         <h2>${esc(n.name)} offers a white peace</h2>
+      : `<div class="alert-kicker peace">☮ PEACE OFFER${this.open.human ? ' FROM A PLAYER' : ''}</div>
+         <h2>${esc(n.name)} offers a white peace</h2>${playerLine}
          <p>The war ends with no demands: provinces taken in it return to their pre-war owner, both armies withdraw home, and a ${TRUCE_DAYS}-day truce follows.</p>
          <dl class="diplo-stats"><dt>Their army strength</dt><dd>${theirs}</dd><dt>Yours</dt><dd>${ours}</dd></dl>
          <div class="btn-row"><button type="button" class="btn primary" data-diplo="accept">Accept peace</button>
@@ -157,6 +179,13 @@ export class DiplomacyUI {
     if (item.kind === 'demand' || item.kind === 'peace') {
       const r = C.issue('peace.answer', { id: item.offerId, yes });
       if (yes && !r.ok) this.actions.notice(r.error ?? 'That is no longer possible.');
+    }
+    // Multiplayer: answered here, settled by the server's next tick.
+    if (this.state.multiplayer && item.offerId != null && item.kind !== 'war' && item.kind !== 'called') {
+      C.pending.get(this.state.playerNationId)?.delete(item.offerId);
+      (this.state.mpAnswered ??= new Set()).add(item.offerId);
+      this.state.events.emit('mp:answered-local', { id: item.offerId, yes });
+      if (item.human) this.actions.notice(`Answer sent (${yes ? 'accepted' : 'declined'}): applied on the next server tick.`);
     }
     this.next();
   }

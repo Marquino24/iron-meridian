@@ -28,6 +28,9 @@ import { MULTIPLAYER_PREVIEW } from './config.js';
 import { SupabaseLobby, DemoLobby } from './lobby.js';
 import { LobbyUI } from './lobby-ui.js';
 import { MultiplayerClient } from './mp-client.js';
+import { ChatUI } from './chat-ui.js';
+import { AwayUI } from './away-ui.js';
+import { pushState, enablePush, disablePush, PUSH_LABEL } from './push.js';
 import { Economy } from './economy.js';
 import { Armies } from './armies.js';
 import { Combat } from './combat.js';
@@ -368,6 +371,7 @@ const windows = new WindowManager(state, [
   new DiplomacyWindow(state, sim, {
     notice,
     openPeace: (id) => peaceUI.open(id),
+    openChat: (id) => mpClient?.chat?.openWith(id),
     focusNation(id) {
       const cap = state.getProvince(state.getNation(id)?.capitalId);
       if (cap) focusOn(cap.center.x, cap.center.y, Math.max(camera.zoom, camera.refZoom * 1.5), 0.8);
@@ -397,7 +401,7 @@ function updateBadges(dt) {
 // A small toast when research completes (the feed keeps the details).
 state.events.on('feed', (e) => { if (e.toast) notice(e.toast); });
 
-new DiplomacyUI(state, sim, { focusNode, notice });
+const diplomacyUI = new DiplomacyUI(state, sim, { focusNode, notice });
 
 // Win conditions: setup choice, score widget, leaderboard, end screen.
 const victoryUI = new VictoryUI(state, sim, {
@@ -835,8 +839,11 @@ function setupMultiplayer() {
   const allowed = MULTIPLAYER_PREVIEW === 'everyone' || (MULTIPLAYER_PREVIEW === 'owners' && launcher.isOwner);
   if (!allowed) return;
   const net = launcher.auth.demo ? new DemoLobby() : new SupabaseLobby(launcher.auth);
+  const chat = new ChatUI(state, { notice, onUnread: (n) => mpClient?.setUnread(n) });
+  const away = new AwayUI(state, { focusNode, enablePush: () => enablePush(net) });
   mpClient = new MultiplayerClient({
-    state, sim, net, feed, notice,
+    state, sim, net, feed, notice, chat, away, popups: diplomacyUI,
+    pushState: () => pushState(net),
     // The game's map: era data, or the Fictional World from its seed.
     async loadMapFor(game) {
       state.setSpeed(0);
@@ -866,6 +873,24 @@ function setupMultiplayer() {
     },
   });
   lobbyUI = new LobbyUI(net, { enter: (game, seat) => mpClient.enter(game, seat) });
+  // Settings: push notifications for multiplayer (this device).
+  const pushBox = document.getElementById('push-setting'), pushBtn = document.getElementById('push-toggle'), pushNote = document.getElementById('push-note');
+  const showPush = async () => {
+    const st = await pushState(net).catch(() => 'unsupported');
+    pushBox.hidden = st === 'no-server';
+    pushBtn.textContent = st === 'on' ? 'Turn off notifications' : 'Notify me while I\'m away';
+    pushBtn.disabled = st === 'unsupported' || st === 'denied';
+    pushBtn.dataset.state = st;
+    if (st !== 'off' && st !== 'on') pushNote.textContent = PUSH_LABEL[st];
+  };
+  pushBtn.addEventListener('click', async () => {
+    try {
+      if (pushBtn.dataset.state === 'on') { await disablePush(net); pushNote.textContent = 'Notifications are off for this device.'; }
+      else { await enablePush(net); pushNote.textContent = 'Notifications are on for this device.'; }
+    } catch (e) { pushNote.textContent = e.message; }
+    showPush();
+  });
+  showPush();
   const item = document.querySelector('[data-menu="multi"]');
   item.disabled = false;
   item.innerHTML = '<span>Multiplayer · Beta</span><small>Persistent games with friends</small>';
@@ -908,4 +933,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.ironMeridian = { get mpClient() { return mpClient; }, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };
+window.ironMeridian = { get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };
