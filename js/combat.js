@@ -309,6 +309,7 @@ export class Combat {
     this.active.set(node, b);
     this.join(b.sides[0], army);
     for (const e of enemies) if (e.nation === defNation) this.join(b.sides[1], e);
+    this.state.events.emit('battle:start', b);
     const player = this.state.playerNationId;
     if (b.sides.some((s) => s.nation === player)) {
       const foe = this.state.getNation(b.sides.find((s) => s.nation !== player).nation);

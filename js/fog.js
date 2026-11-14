@@ -86,7 +86,11 @@ export function viewFor(map, data, nation) {
     research: data.research.map(([n, r]) => [n, friends.has(n) ? r : { done: r.done, active: [], queue: [] }]),
     // The computer nations' plans stay on the server.
     ai: { ...data.ai, brains: new Map(), enabled: false },
-    offers: data.offers ? { pending: data.offers.pending.filter(([n]) => n === nation), next: data.offers.next } : null,
+    // Offers made to them, and the proposals they sent other players (still waiting).
+    offers: data.offers ? {
+      pending: data.offers.pending.map(([n, list]) => [n, n === nation ? list : list.filter((o) => o.from === nation && o.human)]).filter(([, list]) => list.length),
+      next: data.offers.next,
+    } : null,
     feed: null,
   };
 }
