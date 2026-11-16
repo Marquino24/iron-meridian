@@ -6,12 +6,20 @@
  * Picking a nation opens its page: opinion reasons, treaties to propose or
  * cancel, asking an ally into a war, trade and gifts (with a preview of their
  * answer), war and peace.
+ *
+ * Multiplayer (step 14): nations other people play are marked with the
+ * player's name. Proposals to them aren't judged by the AI: they wait for the
+ * player's answer, so the window says "they decide" and offers a private chat.
+ * Pending proposals (made to you, and the ones you sent that are still
+ * waiting, with the time left) are listed at the top, to accept, decline or
+ * withdraw.
  */
 
 import { esc, fmtNum } from './ui-kit.js';
 import { drawFlag } from './flags.js';
 import { TREATIES, RELATION_LABEL, RELATION_ORDER } from './diplomacy.js';
 import { RESOURCES } from './resources.js';
+import { describeOffer } from './game-events.js';
 
 const FILTERS = [['all', 'All met'], ['allies', 'Allies'], ['war', 'At war'], ['neighbors', 'Neighbors']];
 const SORTS = [['opinion', 'Opinion'], ['power', 'Power'], ['relation', 'Relation'], ['name', 'Name']];
@@ -36,6 +44,40 @@ export class DiplomacyWindow {
 
   get D() { return this.sim.diplomacy; }
   get me() { return this.state.playerNationId; }
+  /** The player of nation `id` in a multiplayer game (another person), or null. */
+  player(id) { const p = this.state.mpPlayers?.get(id); return p && !p.me ? p : null; }
+
+  /** Offers waiting: to me (any sender), and mine to other players. */
+  pending() {
+    const C = this.sim.commands, me = this.me, answered = this.state.mpAnswered ?? new Set();
+    if (!this.state.multiplayer || !C) return { incoming: [], outgoing: [] };
+    return {
+      incoming: C.open(me).filter((o) => !answered.has(o.id)),
+      outgoing: C.sent(me).filter((o) => !answered.has(o.id)),
+    };
+  }
+
+  pendingHtml() {
+    const { incoming, outgoing } = this.pending();
+    if (!incoming.length && !outgoing.length) return '';
+    const st = this.state;
+    const log = { name: (n) => st.getNation(n)?.shortName ?? '?', sim: this.sim };
+    const left = (o) => {
+      if (!o.expires) return '';
+      const ms = o.expires - Date.now();
+      return ms <= 0 ? 'expiring' : ms >= 3600e3 ? `${Math.round(ms / 3600e3)} h left` : `${Math.max(1, Math.round(ms / 60000))} min left`;
+    };
+    const who = (n) => { const p = this.player(n); return `<canvas class="flag" data-flag="${n}" width="30" height="20"></canvas><b>${esc(st.getNation(n)?.shortName ?? '?')}</b>${p ? ` <small class="dip-player">${esc(p.name)}</small>` : ''}`; };
+    const row = (o, dir) => `<li class="dip-pend ${dir}">
+      <span class="dp-who">${dir === 'in' ? who(o.from) : `To ${who(o.to)}`}</span>
+      <span class="dp-what">${esc(describeOffer(o, log))}${o.kind === 'peace' && o.provinces?.length ? `: ${esc(o.provinces.slice(0, 3).map((id) => st.provinces[id]?.cityName ?? st.provinces[id]?.name).join(', '))}${o.provinces.length > 3 ? '…' : ''}` : ''}</span>
+      <span class="dp-time">${dir === 'out' ? 'waiting · ' : ''}${left(o)}</span>
+      <span class="dp-btns">${dir === 'in'
+        ? `<button type="button" class="btn small" data-answer="${o.id}" data-kind="${o.kind}" data-yes="1">Accept</button><button type="button" class="btn small ghost" data-answer="${o.id}" data-kind="${o.kind}" data-yes="0">Decline</button>`
+        : `<button type="button" class="btn small ghost" data-withdraw="${o.id}" data-to="${o.to}">Withdraw</button>`}</span></li>`;
+    return `<section class="dip-pending" aria-label="Pending proposals"><div class="section-title">PENDING PROPOSALS <small>${incoming.length} for you · ${outgoing.length} sent</small></div>
+      <ul>${incoming.map((o) => row(o, 'in')).join('')}${outgoing.map((o) => row(o, 'out')).join('')}</ul></section>`;
+  }
 
   rows() {
     const st = this.state, D = this.D, ai = this.sim.ai, me = this.me;
@@ -58,7 +100,10 @@ export class DiplomacyWindow {
     const D = this.D;
     const day = Math.floor(this.state.clock.time / 864e5);
     const stock = this.sel >= 0 ? JSON.stringify(this.sim.economy.get(this.me)) : '';
-    return [this.filter, this.sort, this.dir, this.sel, this.me, D.version, day, this.sim.combat.wars.size, this.confirmWar, JSON.stringify(this.trade), this.joinTarget, stock].join('|');
+    const { incoming, outgoing } = this.pending();
+    const offers = [...incoming, ...outgoing].map((o) => `${o.id}:${Math.round(((o.expires ?? 0) - Date.now()) / 60000)}`).join(',');
+    const players = [...(this.state.mpPlayers?.values() ?? [])].map((p) => `${p.nation_id}${p.name}`).join(',');
+    return [this.filter, this.sort, this.dir, this.sel, this.me, D.version, day, this.sim.combat.wars.size, this.confirmWar, JSON.stringify(this.trade), this.joinTarget, stock, offers, players].join('|');
   }
 
   subtitle() {
@@ -75,7 +120,7 @@ export class DiplomacyWindow {
       const tip = op.reasons.map((r) => `${r.value > 0 ? '+' : ''}${r.value}  ${r.text}`).join('\n') || 'No strong feelings';
       return `<span class="op ${v >= 25 ? 'good' : v <= -25 ? 'bad' : 'mid'}" title="${esc(tip)}"><span class="op-bar"><i style="left:${v < 0 ? 50 + v / 2 : 50}%;width:${Math.abs(v) / 2}%"></i></span><b>${v > 0 ? '+' : ''}${v}</b></span>`;
     };
-    body.innerHTML = `
+    body.innerHTML = `${this.pendingHtml()}
       <div class="win-controls">
         <div class="chips">${FILTERS.map(([k, l]) => `<button type="button" data-filter="${k}" class="${k === this.filter ? 'on' : ''}">${l}</button>`).join('')}</div>
         <label class="sort-select">Sort <select data-sort>${SORTS.map(([k, l]) => `<option value="${k}" ${k === this.sort ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -84,7 +129,7 @@ export class DiplomacyWindow {
         <div class="grid-wrap"><table class="win-table dip-table">
           <thead><tr><th class="c-name">Nation</th><th>Relation</th><th>Opinion of you</th><th>Power</th></tr></thead>
           <tbody>${rows.map((r) => `<tr data-nation="${r.id}" class="${r.id === this.sel ? 'sel' : ''}">
-            <td class="c-name"><canvas class="flag" data-flag="${r.id}" width="30" height="20"></canvas>${esc(r.n.name)}</td>
+            <td class="c-name"><canvas class="flag" data-flag="${r.id}" width="30" height="20"></canvas>${esc(r.n.name)}${this.player(r.id) ? ` <span class="dip-player" title="Played by ${esc(this.player(r.id).name)}">${esc(this.player(r.id).name)}</span>` : ''}</td>
             <td><span class="rel rel-${r.rel}">${RELATION_LABEL[r.rel]}</span></td>
             <td>${opCell(r.op)}</td>
             <td class="num">${(r.power / myPower).toFixed(r.power / myPower < 10 ? 1 : 0)}×</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nobody here yet.</td></tr>'}</tbody>
@@ -107,9 +152,11 @@ export class DiplomacyWindow {
     const rel = D.relation(me, id);
     const op = D.opinion(id, me);
     const war = rel === 'war';
+    const human = this.player(id);
     const treatyBtn = (type) => {
       if (D.has(me, id, type)) return `<button type="button" class="btn small ghost" data-cancel="${type}">Cancel ${esc(TREATIES[type].short.toLowerCase())}</button>`;
       if (type !== 'alliance' && D.has(me, id, 'alliance')) return '';
+      if (human) return `<button type="button" class="btn small" data-propose="${type}" ${war ? 'disabled' : ''} title="${esc(war ? 'At war.' : `${human.name} decides.`)}">Propose ${esc(TREATIES[type].short.toLowerCase())}<small>they decide</small></button>`;
       const r = war ? { ok: false, reason: 'At war.' } : D.accepts(id, me, type);
       return `<button type="button" class="btn small ${r.ok ? '' : 'ghost'}" data-propose="${type}" ${war ? 'disabled' : ''} title="${esc(r.ok ? 'They are likely to accept.' : r.reason)}">Propose ${esc(TREATIES[type].short.toLowerCase())}<small>${r.ok ? 'likely yes' : 'likely no'}</small></button>`;
     };
@@ -119,15 +166,17 @@ export class DiplomacyWindow {
     const opt = (sel) => keys.map((k) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(E.set.labels[k])}</option>`).join('');
     const t = this.trade;
     const give = { [t.give]: t.giveAmt }, take = t.takeAmt > 0 ? { [t.take]: t.takeAmt } : {};
-    const verdict = war ? { ok: false, reason: 'No trade with an enemy.' } : D.judgeTrade(id, me, give, take);
+    const verdict = war ? { ok: false, reason: 'No trade with an enemy.' } : human ? (D.judgeTrade(id, me, give, {}, { valueCheck: false }).ok ? { ok: true, human: true } : D.judgeTrade(id, me, give, {}, { valueCheck: false })) : D.judgeTrade(id, me, give, take);
     const truce = C.truceUntil(me, id);
     const breaking = D.treatiesOf(me, id).length || truce != null;
     return `<aside class="dip-detail">
       <header><canvas class="flag big" data-flag="${id}" width="48" height="32"></canvas><div><h3>${esc(n.name)}</h3>
-        <span class="rel rel-${rel}">${RELATION_LABEL[rel]}</span>${ai.personalityOf(id) ? ` <em>${esc(ai.personalityOf(id))}</em>` : ''}</div>
+        <span class="rel rel-${rel}">${RELATION_LABEL[rel]}</span>${human ? ` <span class="dip-player">Player: ${esc(human.name)}</span>` : ai.personalityOf(id) ? ` <em>${esc(ai.personalityOf(id))}</em>` : ''}</div>
         <button type="button" class="link-btn" data-show="${id}">Show</button></header>
-      <div class="dip-op"><b class="${op.value >= 0 ? 'pos' : 'neg'}">${op.value > 0 ? '+' : ''}${op.value}</b> opinion of you
-        <ul>${op.reasons.slice(0, 7).map((r) => `<li><span class="${r.value > 0 ? 'pos' : 'neg'}">${r.value > 0 ? '+' : ''}${r.value}</span>${esc(r.text)}</li>`).join('') || '<li class="dim">No strong feelings either way.</li>'}</ul></div>
+      ${human ? `<div class="dip-human"><p><b>${esc(human.name)}</b> plays ${esc(n.shortName)}. Proposals, trades and peace terms wait for their answer (up to ${esc(String(this.state.multiplayer?.proposalHours ?? 24))} h), and the server applies it on its next tick.</p>
+        <button type="button" class="btn small" data-message="${id}">Message ${esc(human.name)}</button></div>`
+      : `<div class="dip-op"><b class="${op.value >= 0 ? 'pos' : 'neg'}">${op.value > 0 ? '+' : ''}${op.value}</b> opinion of you
+        <ul>${op.reasons.slice(0, 7).map((r) => `<li><span class="${r.value > 0 ? 'pos' : 'neg'}">${r.value > 0 ? '+' : ''}${r.value}</span>${esc(r.text)}</li>`).join('') || '<li class="dim">No strong feelings either way.</li>'}</ul></div>`}
       <div class="section-title">Treaties</div>
       <div class="btn-row wrap">${['nap', 'passage', 'alliance'].map(treatyBtn).join('')}</div>
       ${D.has(me, id, 'alliance') && myWars.length ? `<div class="dip-join"><span>Ask to join your war against</span>
@@ -137,7 +186,7 @@ export class DiplomacyWindow {
       <div class="dip-trade">
         <label>You give <input type="number" min="0" step="50" value="${t.giveAmt}" data-trade="giveAmt"><select data-trade="give">${opt(t.give)}</select></label>
         <label>You get <input type="number" min="0" step="50" value="${t.takeAmt}" data-trade="takeAmt"><select data-trade="take">${opt(t.take)}</select></label>
-        <p class="dip-verdict ${verdict.ok ? 'pos' : 'neg'}">${verdict.ok ? (t.takeAmt > 0 ? 'They would accept.' : 'A gift: they will like you more.') : esc(verdict.reason)}</p>
+        <p class="dip-verdict ${verdict.ok ? 'pos' : 'neg'}">${verdict.ok ? (verdict.human ? (t.takeAmt > 0 ? `${esc(human.name)} decides.` : 'A gift: it arrives with the next server tick.') : t.takeAmt > 0 ? 'They would accept.' : 'A gift: they will like you more.') : esc(verdict.reason)}</p>
         <div class="btn-row"><button type="button" class="btn small" data-offer ${t.takeAmt > 0 && !war ? '' : 'disabled'}>Offer trade</button>
           <button type="button" class="btn small ghost" data-gift ${war ? 'disabled' : ''}>Send as a gift</button></div>
       </div>
@@ -166,12 +215,27 @@ export class DiplomacyWindow {
     const d = b.dataset;
     if (b.matches('tr[data-nation]')) { this.sel = Number(d.nation) === this.sel ? -1 : Number(d.nation); this.confirmWar = false; return true; }
     if (d.filter) { this.filter = d.filter; return true; }
+    if (d.answer) {
+      const id = Number(d.answer), yes = d.yes === '1';
+      this.sim.commands.issue(d.kind === 'peace' ? 'peace.answer' : 'proposal.answer', { id, yes });
+      this.sim.commands.pending.get(me)?.delete(id);
+      (st.mpAnswered ??= new Set()).add(id);
+      notice(`Answer sent (${yes ? 'accepted' : 'declined'}): applied on the next server tick.`);
+      return true;
+    }
+    if (d.withdraw) {
+      this.sim.commands.issue('proposal.withdraw', { nation: Number(d.to), id: Number(d.withdraw) });
+      (st.mpAnswered ??= new Set()).add(Number(d.withdraw));
+      notice('Proposal withdrawn.');
+      return true;
+    }
+    if (d.message) { this.actions.openChat?.(Number(d.message)); return false; }
     const id = this.sel, n = st.getNation(id);
     if (d.show) { this.actions.focusNation(Number(d.show)); return false; }
     const issue = (kind, payload) => this.sim.commands.issue(kind, payload);
     if (d.propose) {
       const r = issue('treaty.propose', { nation: id, type: d.propose });
-      notice(r.pending ? `Proposal sent to ${n.shortName}: the answer comes with the next server tick` : r.ok ? `${n.shortName} accepts the ${TREATIES[d.propose].label.toLowerCase()}` : `${n.shortName} declines: ${r.error}`);
+      notice(r.pending ? (this.player(id) ? `Proposal sent to ${this.player(id).name} (${n.shortName}): they decide` : `Proposal sent to ${n.shortName}: the answer comes with the next server tick`) : r.ok ? `${n.shortName} accepts the ${TREATIES[d.propose].label.toLowerCase()}` : `${n.shortName} declines: ${r.error}`);
       return true;
     }
     if (d.cancel) { issue('treaty.cancel', { nation: id, type: d.cancel }); notice(`You ended the ${TREATIES[d.cancel].label.toLowerCase()} with ${n.shortName}`); return true; }

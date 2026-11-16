@@ -1,7 +1,11 @@
 // Multiplayer go-live (step 11B), with a Supabase personal access token in the
 // environment (never in a file):
-//   SUPABASE_ACCESS_TOKEN=sbp_… node tools/mp-deploy.mjs [--measure-only] [--ticks=8] [--interval=auto]
+//   SUPABASE_ACCESS_TOKEN=sbp_… node tools/mp-deploy.mjs [--measure-only] [--skip-measure] [--ticks=8] [--interval=auto]
 // It:
+//   0. (step 14) runs docs/supabase-multiplayer-14.sql first (chat, events,
+//      push), so the new function finds its tables, and creates the VAPID key
+//      pair for browser push once: the private key only as a function secret
+//      (never printed or written to disk), the public one in private.push_config
 //   1. builds and deploys the tick Edge Function (Supabase CLI, verify_jwt off)
 //   2. creates a random TICK_SECRET and stores it as a function secret and in
 //      Vault (iron_meridian_tick_secret), with the function URL
@@ -40,6 +44,22 @@ const lit = (s) => `'${String(s).replaceAll("'", "''")}'`;
 
 const secret = randomBytes(32).toString('hex');
 if (!args.includes('--measure-only')) {
+  const hasGames = await sql("select to_regclass('public.games') is not null as ok");
+  if (!hasGames[0].ok) {
+    console.log('0a. docs/supabase-multiplayer.sql (step 11A: not run on this project yet)');
+    await sql(readFileSync(new URL('docs/supabase-multiplayer.sql', root), 'utf8'));
+    await sql(readFileSync(new URL('docs/supabase-multiplayer-11b.sql', root), 'utf8'));
+  }
+  console.log('0. docs/supabase-multiplayer-14.sql');
+  await sql(readFileSync(new URL('docs/supabase-multiplayer-14.sql', root), 'utf8'));
+  const key = await sql('select public_key from private.push_config where id = 1');
+  if (!key.length || args.includes('--new-vapid')) {
+    console.log('0b. VAPID keys for browser push (private key: function secret only; not printed)');
+    const { generateVapidKeys } = await import('../js/web-push.js');
+    const v = await generateVapidKeys();
+    supabase(['secrets', 'set', `VAPID_PUBLIC_KEY=${v.publicKey}`, `VAPID_PRIVATE_KEY=${v.privateKey}`, '--project-ref', REF]);
+    await sql(`insert into private.push_config (id, public_key) values (1, ${lit(v.publicKey)}) on conflict (id) do update set public_key = excluded.public_key`);
+  } else console.log('0b. VAPID keys already set (pass --new-vapid to replace them; every device would have to opt in again)');
   console.log('1. build and deploy the tick function');
   sh('node', ['tools/build-functions.mjs']);
   supabase(['functions', 'deploy', 'tick', '--project-ref', REF, '--no-verify-jwt', '--use-api']);
@@ -62,6 +82,10 @@ if (!args.includes('--measure-only')) {
   await sql(readFileSync(new URL('docs/supabase-multiplayer-11b.sql', root), 'utf8'));
 }
 
+if (args.includes('--skip-measure')) {
+  console.log('measuring skipped (--skip-measure): the schedule keeps its interval');
+  process.exit(0);
+}
 // 4. Measure on Supabase: a throwaway game, scheduled ticks of 30 game hours.
 console.log('4. measuring real ticks on Supabase');
 const tickSecret = args.includes('--measure-only')

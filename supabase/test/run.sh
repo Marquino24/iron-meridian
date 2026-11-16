@@ -22,6 +22,12 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-11b.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-11b.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f multiplayer-11b.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-11b.sql
+# Step 14: run twice, then its tests, then once more.
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-14.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-14.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f multiplayer-14.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-14.sql
+psql -q -t -A -d "$DB" -c "select 'chat messages kept after re-run: ' || count(*) from public.game_chat"
 # Re-running the setup resets the owner list to the script's and keeps testers.
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-setup.sql
 psql -q -t -A -d "$DB" -c "select 'owners after re-run: ' || string_agg(email, ', ') from private.owner_emails" -c "select 'testers kept: ' || count(*) from public.beta_users"

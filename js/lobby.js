@@ -13,6 +13,7 @@
 import { tickGame } from './game-server.js';
 import { LocalStore } from './mp-local-store.js';
 import { loadEraData } from './eras.js';
+import * as Social from './mp-local-social.js';
 
 /** Speeds offered when creating a game: real minutes per game day. */
 export const SPEEDS = [
@@ -23,6 +24,8 @@ export const SPEEDS = [
 ];
 /** Days without signing in before a player's nation is handed to the computer. */
 export const INACTIVE_DAYS = [1, 3, 7, 14];
+/** How long a proposal between players waits for an answer (hours). */
+export const PROPOSAL_HOURS = [6, 12, 24, 48, 72];
 
 const notSetUp = (e) => /PGRST20[25]|schema cache|does not exist/i.test(`${e?.code ?? ''} ${e?.message ?? ''}`);
 function check({ data, error }) {
@@ -45,10 +48,12 @@ export class SupabaseLobby {
   /** Games to show: open, running and paused ones, and finished games I played. */
   async list() { return check(await this.db.rpc('open_games')) ?? []; }
 
-  async create({ name, era, mapSeed, minutesPerDay, maxPlayers, inactiveDays = 7 }) {
-    return check(await this.db.from('games')
-      .insert({ name, era, map_seed: era === 'fictional' ? mapSeed : null, minutes_per_day: minutesPerDay, max_players: maxPlayers, inactive_days: inactiveDays })
-      .select().single());
+  async create({ name, era, mapSeed, minutesPerDay, maxPlayers, inactiveDays = 7, chatFilter = false, proposalHours = 24 }) {
+    const row = { name, era, map_seed: era === 'fictional' ? mapSeed : null, minutes_per_day: minutesPerDay, max_players: maxPlayers, inactive_days: inactiveDays };
+    const r = await this.db.from('games').insert({ ...row, chat_filter: chatFilter, proposal_hours: proposalHours }).select().single();
+    // Before docs/supabase-multiplayer-14.sql has run, those two columns don't exist yet: create the game without them.
+    if (r.error && /chat_filter|proposal_hours|PGRST204/.test(`${r.error.code ?? ''} ${r.error.message ?? ''}`)) return check(await this.db.from('games').insert(row).select().single());
+    return check(r);
   }
 
   async taken(gameId) { return check(await this.db.rpc('taken_nations', { g: gameId })) ?? []; }
@@ -84,15 +89,44 @@ export class SupabaseLobby {
     if (error) throw new Error(error.message);
     return data;
   }
-  /** Realtime: new ticks and my orders' results. → unsubscribe */
+  /** Realtime: new ticks, my orders' results and new chat messages (row-level security filters them). → unsubscribe */
   subscribe(gameId, cb) {
     const ch = this.db.channel(`mp-${gameId}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${gameId}` }, () => cb('game'))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'game_commands', filter: `game_id=eq.${gameId}` }, () => cb('commands'))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_chat', filter: `game_id=eq.${gameId}` }, (e) => cb('chat', e.new))
       .subscribe();
     return () => this.db.removeChannel(ch);
   }
   async touch(gameId) { check(await this.db.from('game_players').update({ last_seen: new Date().toISOString() }).eq('game_id', gameId).eq('user_id', this.me)); }
+
+  // --- Step 14: players, chat, events, push ---
+
+  async roster(gameId) { return check(await this.db.rpc('game_roster', { g: gameId })) ?? []; }
+  /** Messages addressed to me, oldest first (the newest 100, or those after an id). */
+  async chat(gameId, after = 0) {
+    const rows = check(await this.db.from('game_chat').select('id, channel, nation_id, recipients, body, created_at').eq('game_id', gameId).gt('id', after).order('id', { ascending: false }).limit(100)) ?? [];
+    return rows.reverse();
+  }
+  async sendChat(gameId, channel, body, to = null) {
+    const rows = check(await this.db.rpc('send_chat', { g: gameId, ch: channel, msg: body, to_nation: to }));
+    return Array.isArray(rows) ? rows[0] : rows;
+  }
+  async mute(gameId, nation, on) { check(await this.db.rpc('mute_player', { g: gameId, nation, mute: on })); }
+  /** Creator settings during the game: chat_filter, proposal_hours. */
+  async setGame(gameId, cols) {
+    check(await this.db.from('games').update(cols).eq('id', gameId));
+    const g = await this.game(gameId);
+    if (Object.entries(cols).some(([k, v]) => g?.[k] !== v)) throw new Error('Only the game\'s creator can change that.');
+    return g;
+  }
+  async events(gameId, after = 0) {
+    return check(await this.db.from('game_events').select('id, tick, kind, text, data, game_time, created_at').eq('game_id', gameId).gt('id', after).order('id').limit(200)) ?? [];
+  }
+  async markRead(gameId, id) { check(await this.db.from('game_players').update({ read_events_to: id }).eq('game_id', gameId).eq('user_id', this.me)); }
+  async pushKey() { return check(await this.db.rpc('push_public_key')); }
+  async savePush(sub) { check(await this.db.rpc('save_push', { ep: sub.endpoint, key: sub.p256dh, secret: sub.auth, agent: navigator.userAgent })); }
+  async dropPush(endpoint) { check(await this.db.from('push_subscriptions').delete().eq('endpoint', endpoint)); }
 }
 
 /**
@@ -144,10 +178,10 @@ export class DemoLobby {
     }));
   }
 
-  async create({ name, era, mapSeed, minutesPerDay, maxPlayers, inactiveDays = 7 }) {
+  async create({ name, era, mapSeed, minutesPerDay, maxPlayers, inactiveDays = 7, chatFilter = false, proposalHours = 24 }) {
     const d = this.db();
     if (d.games.filter((g) => g.created_by === this.me && g.status !== 'finished').length >= 2) throw new Error('You already run 2 active games (limit 2). Finish one first.');
-    const g = { id: `demo-${Date.now().toString(36)}`, name: name.trim(), era, map_seed: era === 'fictional' ? mapSeed : null, minutes_per_day: minutesPerDay, max_players: maxPlayers, inactive_days: inactiveDays, status: 'open', created_by: this.me, created_at: new Date().toISOString(), tick: 0 };
+    const g = { id: `demo-${Date.now().toString(36)}`, name: name.trim(), era, map_seed: era === 'fictional' ? mapSeed : null, minutes_per_day: minutesPerDay, max_players: maxPlayers, inactive_days: inactiveDays, chat_filter: chatFilter, proposal_hours: proposalHours, status: 'open', created_by: this.me, created_at: new Date().toISOString(), tick: 0 };
     d.games.unshift(g);
     this.save(d);
     return { ...g, created_by_me: true };
@@ -207,6 +241,7 @@ export class DemoLobby {
   }
 
   subscribe(gameId, cb) {
+    this.chatCb = (row) => cb('chat', row);
     const timer = setInterval(async () => {
       const g = this.game0(gameId);
       if (g?.status !== 'running') return;
@@ -222,4 +257,33 @@ export class DemoLobby {
     const p = d.players.find((x) => x.game_id === gameId && x.user_id === this.me);
     if (p) { p.last_seen = new Date().toISOString(); this.save(d); }
   }
+
+  // --- Step 14 (js/mp-local-social.js, like the SQL) ---
+  /** Change the db and save it. */
+  edit(fn) { const d = this.db(); const r = fn(d); this.save(d); return r; }
+  async roster(gameId) {
+    const d = this.db();
+    d.names ??= {};
+    d.names[this.me] ??= 'You';
+    d.names['demo-x1'] ??= 'Sample player 1';
+    d.names['demo-x2'] ??= 'Sample player 2';
+    return Social.roster(d, gameId, this.me, { owner: true });
+  }
+  async chat(gameId, after = 0) { return Social.readChat(this.db(), gameId, this.me, { after }); }
+  async sendChat(gameId, channel, body, to = null) {
+    const row = this.edit((d) => Social.sendChat(d, gameId, this.me, channel, body, to));
+    setTimeout(() => this.chatCb?.(row), 0);
+    return row;
+  }
+  async mute(gameId, nation, on) { this.edit((d) => Social.mute(d, gameId, this.me, nation, on, { owner: true })); }
+  async setGame(gameId, cols) {
+    this.edit((d) => { const g = d.games.find((x) => x.id === gameId); if (g.created_by !== this.me) throw new Error('Only the game\'s creator can change that.'); Object.assign(g, cols); });
+    return this.game(gameId);
+  }
+  async events(gameId, after = 0) { return Social.readEvents(this.db(), gameId, this.me, after).slice(0, 200); }
+  async markRead(gameId, id) { this.edit((d) => Social.markRead(d, gameId, this.me, id)); }
+  // The demo can't receive push (no server to send it).
+  async pushKey() { return null; }
+  async savePush() { throw new Error('Push needs the real server.'); }
+  async dropPush() {}
 }

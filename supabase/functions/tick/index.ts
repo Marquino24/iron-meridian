@@ -9,14 +9,39 @@
 //     tick_cooldown_seconds per game (claim_tick in the SQL).
 // Either way claim_tick() leases the game, so two ticks never overlap.
 //
-// Secrets (supabase secrets set …; never in the repo): TICK_SECRET. Supabase
+// After a tick, players who weren't online and have news get a browser push
+// (step 14, js/web-push.js), if the VAPID keys are set.
+//
+// Secrets (supabase secrets set …; never in the repo): TICK_SECRET, and for
+// push VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY (tools/mp-deploy.mjs). Supabase
 // provides SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to every function.
 // The game code is copied in by `node tools/build-functions.mjs` (game/, gitignored).
 // Deploy with verify_jwt off (the function checks callers itself):
 //   supabase functions deploy tick --no-verify-jwt
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import { tickGame } from './game/js/game-server.js';
-import { SupabaseStore } from './store.ts';
+import { sendPush } from './game/js/web-push.js';
+import { SupabaseStore, pushTargets, dropDevice } from './store.ts';
+
+const SITE = Deno.env.get('SITE_URL') ?? 'https://marquino24.github.io/iron-meridian/';
+
+/** Push the tick's news to players who are away (best effort: a failure never fails the tick). */
+async function notify(admin: any, game: string, name: string, alerts: { nation: number; text: string; urgent: boolean }[]) {
+  const publicKey = Deno.env.get('VAPID_PUBLIC_KEY'), privateKey = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (!publicKey || !privateKey || !alerts?.length) return { sent: 0 };
+  const byNation = new Map(alerts.map((a) => [a.nation, a]));
+  const targets = await pushTargets(admin, game, [...byNation.keys()]);
+  let sent = 0, gone = 0;
+  await Promise.all(targets.map(async (t: any) => {
+    const a = byNation.get(t.nation_id)!;
+    try {
+      const r = await sendPush(t, { title: name, body: a.text, url: `${SITE}?game=${game}`, tag: `im-${game}` }, { publicKey, privateKey }, SITE, { urgency: a.urgent ? 'high' : 'normal' });
+      if (r.ok) sent++;
+      if (r.gone) { gone++; await dropDevice(admin, t.endpoint); }
+    } catch (e) { console.error('push failed', (e as Error).message); }
+  }));
+  return { sent, gone, targets: targets.length };
+}
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,8 +82,10 @@ Deno.serve(async (req) => {
   const t0 = performance.now();
   try {
     const store = new SupabaseStore(admin);
-    const r = await tickGame(store, game);
-    return reply({ ...r, cpuMs: Math.round(performance.now() - t0), by: scheduled ? 'schedule' : 'player' });
+    const r: any = await tickGame(store, game);
+    const cpuMs = Math.round(performance.now() - t0);
+    const push = r.alerts?.length ? await notify(admin, game, r.name ?? 'Iron Meridian', r.alerts).catch((e) => ({ error: (e as Error).message })) : { sent: 0 };
+    return reply({ ...r, cpuMs, push, by: scheduled ? 'schedule' : 'player' });
   } catch (e) {
     console.error('tick failed', game, e);
     return reply({ error: `tick failed: ${(e as Error).message}` }, 500);

@@ -19,11 +19,15 @@
  *      speed (at most MAX_HOURS per tick: a long gap catches up over several)
  *   6. checks the win conditions (an ended game is marked finished)
  *   7. saves the full state and one fog-of-war view per player
+ *   8. (step 14) saves what happened to each player (js/game-events.js: wars,
+ *      battles, land lost, proposals…) for the "while you were away" summary
+ *      and push notifications, and the alliances (chat's allies channel)
  *
  * store (async):
  *   game(id) → row of public.games          state(id) → { tick, state } | null
  *   players(id) → rows of game_players       pending(id) → pending game_commands, oldest first
- *   save(id, { state, views: [{ nation, state }], game: {…columns}, commands: [{ id, status, result }], aiPlayers: [user ids] })
+ *   save(id, { state, views: [{ nation, state }], game: {…columns}, commands: [{ id, status, result }], aiPlayers: [user ids],
+ *               events: [{ nation, kind, text, data }] })
  *   mapData(eraId) → era JSON (historical eras)
  */
 
@@ -44,6 +48,7 @@ import { Integration } from './integration.js';
 import { Commands } from './commands.js';
 import { snapshot, restore, pack, unpack, encode, decode } from './save.js';
 import { viewFor } from './fog.js';
+import { EventLog, summarize } from './game-events.js';
 
 /** Most game hours one tick simulates (keeps a tick well inside the Edge Function's 2 s CPU). */
 export const MAX_HOURS = 36;
@@ -100,6 +105,13 @@ export function advance({ state, sim }, hours) {
   }
 }
 
+/** Allied pairs [a, b] (a < b): who reads whose allies-channel messages in chat. */
+export function alliancePairs(sim) {
+  const out = [];
+  for (const [k, set] of sim.diplomacy.treaties) if (set.has('alliance')) out.push(k.split(':').map(Number));
+  return out;
+}
+
 /**
  * Tick one game. → summary { status, hours, applied, rejected, humans, ms } or { skipped: reason }.
  * `now` is the real time (ms) to bring the game up to.
@@ -139,6 +151,10 @@ export async function tickGame(store, gameId, { now = Date.now(), maxHours = MAX
   }
   lap('restore');
   state.playerNationId = -1;
+  // Proposals between people wait proposal_hours of real time (commands.js).
+  state.realNow = now;
+  sim.commands.ttlMs = (Number(game.proposal_hours) || 24) * 3600e3;
+  const log = new EventLog(state, sim, humans);
   state.setPhase('playing');
   // Hand nations between people and the computer: a new player takes over a
   // computer nation; a player who left or went quiet gives theirs back.
@@ -153,13 +169,16 @@ export async function tickGame(store, gameId, { now = Date.now(), maxHours = MAX
   lap('readOrders');
   const seat = new Map(players.map((p) => [p.user_id, p.nation_id]));
   const results = [];
+  sim.commands.expire(now);
   for (const c of pending) {
+    log.acting = c.nation_id;
     let r;
     if (seat.get(c.user_id) !== c.nation_id) r = { ok: false, error: 'You no longer play this nation.' };
     else if (!humans.has(c.nation_id)) r = { ok: false, error: 'Your nation is computer-run (inactive).' };
     else r = sim.commands.apply({ kind: c.kind, nation: c.nation_id, payload: c.payload });
     results.push({ id: c.id, status: r.ok ? 'applied' : 'rejected', result: r.ok ? null : (r.error ?? 'Not possible.') });
   }
+  log.acting = -1;
 
   // Time: the real time since the last tick, at the game's speed.
   const last = game.ticked_at ? Date.parse(game.ticked_at) : now;
@@ -175,6 +194,9 @@ export async function tickGame(store, gameId, { now = Date.now(), maxHours = MAX
   // Win conditions (victory.update checks every quarter day).
   sim.victory.refresh();
   const over = sim.victory.over;
+  if (over) log.ended(over);
+  const events = log.finish();
+  log.dispose();
   const snap = snapshot(g);
   const data = decode(snap.state);
   const full = toB64(await pack(snap));
@@ -184,14 +206,17 @@ export async function tickGame(store, gameId, { now = Date.now(), maxHours = MAX
     views.push({ nation: n, state: toB64(await pack(v)) });
   }
   lap('pack');
-  const gameCols = { tick: (game.tick ?? 0) + 1, game_time: state.clock.time, ticked_at: tickedAt.toISOString() };
+  const gameCols = { tick: (game.tick ?? 0) + 1, game_time: state.clock.time, ticked_at: tickedAt.toISOString(), alliances: alliancePairs(sim) };
   if (over) Object.assign(gameCols, { status: 'finished', ended_at: new Date(now).toISOString(), winner: over.winner, end_reason: over.reason });
-  await store.save(gameId, { state: full, tick: gameCols.tick, views, game: gameCols, commands: results, aiPlayers: quiet.map((p) => p.user_id) });
+  await store.save(gameId, { state: full, tick: gameCols.tick, views, game: gameCols, commands: results, aiPlayers: quiet.map((p) => p.user_id), events });
   lap('write');
   return {
-    status: over ? 'finished' : 'running', tick: gameCols.tick, hours: Math.round(hours * 100) / 100, owed: Math.round(owed * 100) / 100,
+    status: over ? 'finished' : 'running', name: game.name, tick: gameCols.tick, hours: Math.round(hours * 100) / 100, owed: Math.round(owed * 100) / 100,
     applied: results.filter((r) => r.status === 'applied').length, rejected: results.filter((r) => r.status === 'rejected').length,
-    humans: [...humans], handedToAi: quiet.map((p) => p.nation_id), bytes: full.length, ms: Math.round(performance.now() - t0),
+    humans: [...humans], events: events.length,
+    // One line per player who has news (push notifications, supabase/functions/tick).
+    alerts: [...summarize(events)].map(([nation, a]) => ({ nation, ...a })),
+    handedToAi: quiet.map((p) => p.nation_id), bytes: full.length, ms: Math.round(performance.now() - t0),
     // Time per phase (ms): reads and writes wait on the database (not CPU); the rest is computation.
     phase, computeMs: phase.buildMap + phase.restore + phase.orders + phase.simulate + phase.pack,
   };

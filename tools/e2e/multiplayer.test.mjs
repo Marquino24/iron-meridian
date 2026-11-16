@@ -152,7 +152,10 @@ await A.waitForSelector('[data-lobby="enter"]');
 await A.click('[data-lobby="enter"]');
 await A.waitForFunction(() => window.ironMeridian.mpClient?.tick >= 5, null, { timeout: 60000 });
 check(true, `Ada back in: tick ${await A.evaluate(() => window.ironMeridian.mpClient.tick)}`);
-// Offers and alerts that came in while away pop up: answer them first.
+// Step 14: "while you were away" comes first; then offers and alerts pop up: answer them.
+const awayA = await A.waitForSelector('#away-modal:not([hidden])', { timeout: 15000 }).then(() => true).catch(() => false);
+check(awayA, `"While you were away" shown to Ada on her return: ${awayA ? (await A.textContent('#away-modal h2')).trim() : '-'}`);
+if (awayA) await A.click('#away-modal [data-away="close"]');
 const offers = await A.evaluate(() => { let n = 0; while (!document.getElementById('diplo-modal').hidden && n < 10) { document.querySelector('#diplo-modal [data-diplo="decline"], #diplo-modal [data-diplo]')?.click(); n++; } return n; });
 console.log(`     ${offers} popup(s) waiting for Ada on her return`);
 await A.click('#mp-bar [data-mp="pause"]');
@@ -161,6 +164,7 @@ await B.click('.lobby-open:has-text("Two fronts")');
 await B.waitForSelector('[data-lobby="enter"]');
 await B.click('[data-lobby="enter"]');
 await B.waitForFunction(() => /PAUSED/.test(document.getElementById('mp-bar')?.textContent ?? ''), null, { timeout: 60000 });
+if (await B.waitForSelector('#away-modal:not([hidden])', { timeout: 8000 }).then(() => true).catch(() => false)) await B.click('#away-modal [data-away="close"]');
 await B.evaluate(() => { let n = 0; while (!document.getElementById('diplo-modal').hidden && n < 10) { document.querySelector('#diplo-modal [data-diplo="decline"], #diplo-modal [data-diplo]')?.click(); n++; } });
 check(true, 'Bea enters the paused game: PAUSED, the clock stopped');
 const blocked = await B.evaluate(async () => {

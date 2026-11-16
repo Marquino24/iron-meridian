@@ -1,4 +1,4 @@
--- Behaviour tests for docs/supabase-multiplayer.sql (run after policies.sql's
+-- Behavior tests for docs/supabase-multiplayer.sql (run after policies.sql's
 -- setup by supabase/test/run.sh). Acts as each user the way PostgREST does.
 \set ON_ERROR_STOP on
 \set QUIET on

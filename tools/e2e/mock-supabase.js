@@ -39,15 +39,22 @@
   window.addEventListener('storage', (e) => { if (e.key === LS) notifyMp(); });
   const ACTIVE = ['open', 'running', 'paused'];
   const fail = (message, code) => ({ data: null, error: { message, code } });
-  function mp(db) { db.games ??= []; db.players ??= []; db.states ??= {}; db.views ??= {}; db.commands ??= []; return db; }
+  function mp(db) { db.games ??= []; db.players ??= []; db.states ??= {}; db.views ??= {}; db.commands ??= []; db.chat ??= []; db.events ??= []; db.pushSubs ??= []; db.names ??= {}; return db; }
+  // Step 14: chat, roster, events and push follow docs/supabase-multiplayer-14.sql through js/mp-local-social.js.
+  const social = () => import('./js/mp-local-social.js');
   function lobbyQuery(table) {
-    const q = { op: 'select', filters: [], payload: null, order: null, asc: true, limit: null };
+    const q = { op: 'select', filters: [], gt: [], payload: null, order: null, asc: true, limit: null };
     const run = async (single) => {
       const db = mp(load());
       const me = db.session?.user?.id;
       if (!me) return fail('not signed in');
       const seated = (gid) => db.players.find((p) => p.game_id === gid && p.user_id === me);
-      const match = (rows) => rows.filter((r) => q.filters.every(([k, v]) => r[k] === v));
+      const match = (rows) => rows.filter((r) => q.filters.every(([k, v]) => r[k] === v) && q.gt.every(([k, v]) => r[k] > v));
+      const sorted = (rows) => {
+        let out = q.order ? [...rows].sort((x, y) => (q.asc ? x[q.order] - y[q.order] : y[q.order] - x[q.order])) : rows;
+        if (q.limit != null) out = out.slice(0, q.limit);
+        return out;
+      };
       const done = (data) => { save(db); notifyMp(); return { data, error: null }; };
       if (table === 'games') {
         if (q.op === 'insert') {
@@ -62,6 +69,7 @@
         if (q.op === 'update') {
           for (const g of match(mine)) {
             if (g.created_by !== me && !isOwner(db)) continue; // RLS: creator or owner
+            for (const k of ['chat_filter', 'proposal_hours']) if (k in q.payload) g[k] = q.payload[k];
             const to = q.payload.status;
             if (to && to !== g.status) {
               if (g.status === 'finished') return fail('This game has ended');
@@ -91,7 +99,15 @@
         }
         const visible = db.players.filter((x) => seated(x.game_id));
         if (q.op === 'delete') { const gone = new Set(match(visible).filter((x) => x.user_id === me)); db.players = db.players.filter((x) => !gone.has(x)); return done(null); }
-        if (q.op === 'update') { for (const x of match(visible)) if (x.user_id === me && 'last_seen' in q.payload) x.last_seen = q.payload.last_seen; return done(null); }
+        if (q.op === 'update') {
+          for (const x of match(visible)) {
+            if (x.user_id !== me) continue;
+            if ('chat_muted' in q.payload || 'ai_controlled' in q.payload) return fail('permission denied for table game_players');
+            if ('last_seen' in q.payload) x.last_seen = q.payload.last_seen;
+            if ('read_events_to' in q.payload) x.read_events_to = q.payload.read_events_to;
+          }
+          return done(null);
+        }
         const rows = match(visible);
         return { data: single ? rows[0] ?? null : rows, error: null };
       }
@@ -114,11 +130,26 @@
         if (q.limit != null) rows = rows.slice(0, q.limit);
         return { data: single ? rows[0] ?? null : rows, error: null };
       }
+      if (table === 'game_chat') {
+        const S = await social();
+        const rows = S.readChat(db, q.filters.find(([k]) => k === 'game_id')?.[1], me, { after: q.gt.find(([k]) => k === 'id')?.[1] ?? 0, limit: 10000 });
+        return { data: sorted(rows).map(({ sender, ...r }) => r), error: null };
+      }
+      if (table === 'game_events') {
+        const S = await social();
+        const rows = S.readEvents(db, q.filters.find(([k]) => k === 'game_id')?.[1], me, q.gt.find(([k]) => k === 'id')?.[1] ?? 0);
+        return { data: sorted(rows), error: null };
+      }
+      if (table === 'push_subscriptions') {
+        if (q.op === 'delete') { (await social()).dropPush(db, me, q.filters.find(([k]) => k === 'endpoint')?.[1]); return done(null); }
+        return { data: db.pushSubs.filter((x) => x.user_id === me), error: null };
+      }
       return fail(`mock: no table ${table}`);
     };
     const api = {
       select() { return api; },
       eq(k, v) { q.filters.push([k, v]); return api; },
+      gt(k, v) { q.gt.push([k, v]); return api; },
       order(k, o) { q.order = k; q.asc = o?.ascending !== false; return api; },
       limit(n) { q.limit = n; return api; },
       insert(p) { q.op = 'insert'; q.payload = p; return api; },
@@ -163,7 +194,7 @@
   }
 
   function query(table) {
-    if (['games', 'game_players', 'game_views', 'game_commands'].includes(table)) return lobbyQuery(table);
+    if (['games', 'game_players', 'game_views', 'game_commands', 'game_chat', 'game_events', 'push_subscriptions'].includes(table)) return lobbyQuery(table);
     const q = { filters: [], op: 'select', payload: null, single: false, wantRows: true };
     const run = async () => {
       const db = load();
@@ -210,6 +241,7 @@
         db.lastRedirect = options?.redirectTo ?? null;
         const email = window.__mockNextEmail || `${provider}.player@example.com`;
         db.session = { user: { id: `u-${email}`, email, app_metadata: { provider }, user_metadata: { full_name: window.__mockNextName || `${provider[0].toUpperCase()}${provider.slice(1)} Player` } } };
+        db.names = { ...(db.names ?? {}), [db.session.user.id]: db.session.user.user_metadata.full_name };
         save(db);
         setTimeout(() => location.reload(), 50); // the real flow leaves for the provider and comes back
         return { error: null };
@@ -218,6 +250,21 @@
       async signOut() { const db = load(); db.session = null; save(db); for (const cb of authListeners) cb('SIGNED_OUT', null); return { error: null }; },
     },
     async rpc(name, args) {
+      if (['game_roster', 'send_chat', 'mute_player', 'push_public_key', 'save_push'].includes(name)) {
+        const S = await social();
+        const db = mp(load());
+        const me = db.session?.user?.id;
+        try {
+          let data = null;
+          if (name === 'game_roster') data = S.roster(db, args.g, me, { owner: isOwner(db) && !window.__mockNotOwnerInGame });
+          if (name === 'send_chat') { data = [S.sendChat(db, args.g, me, args.ch, args.msg, args.to_nation ?? null)]; }
+          if (name === 'mute_player') S.mute(db, args.g, me, args.nation, args.mute, { owner: isOwner(db) && !window.__mockNotOwnerInGame });
+          if (name === 'push_public_key') data = window.__mockVapidKey ?? null;
+          if (name === 'save_push') S.savePush(db, me, { endpoint: args.ep, p256dh: args.key, auth: args.secret });
+          if (name !== 'game_roster' && name !== 'push_public_key') { save(db); notifyMp(); }
+          return { data, error: null };
+        } catch (e) { return { data: null, error: { message: e.message } }; }
+      }
       if (name === 'open_games' || name === 'taken_nations') {
         if (window.__mockNoMultiplayer) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.open_games without parameters in the schema cache' } };
         return { data: lobbyRpc(name, args), error: null };
@@ -228,7 +275,7 @@
     channel() {
       const ch = { handlers: [], mp: [] };
       ch.on = (_evt, opts, cb) => {
-        if (opts.table === 'games' || opts.table === 'game_commands') ch.mp.push({ table: opts.table, cb });
+        if (opts.table === 'games' || opts.table === 'game_commands' || opts.table === 'game_chat') ch.mp.push({ table: opts.table, cb });
         else ch.handlers.push({ filter: opts.filter, cb });
         return ch;
       };

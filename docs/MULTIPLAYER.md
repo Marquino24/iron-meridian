@@ -225,3 +225,71 @@ Within the computation: building the map 75–140 ms, simulating 160–270 ms, r
 - adds them to the owner list for the test, (written while multiplayer was owner-only; with 'everyone' approval alone is enough);
 - plays the two-player flow on the live site;
 - waits for scheduled ticks with nobody online.
+
+## Step 14: chat, diplomacy between players, alerts
+
+### Chat
+- **Channels.** Everyone in the game; private 1-on-1 between two players; Allies, for the players allied with you when the message is sent (the tick keeps `games.alliances` current).
+- **Storage and access.**
+  - Messages live in `public.game_chat`.
+  - Players read only what is addressed to them (row-level security: a global message, or their nation in `recipients`). This applies to owners too.
+  - Realtime delivers new rows under the same policy.
+  - There's no direct insert: every message goes through `send_chat()`.
+- **Limits** (`private.mp_limits`):
+  - 500 characters;
+  - 5 messages in 10 seconds and 20 a minute per player;
+  - 30 days of history.
+- **Moderation.**
+  - A profanity filter, set per game (`games.chat_filter`, off by default). It's offered when creating a game and in the chat's ⚙ tab for the creator. The server masks a fixed word list (`private.clean_chat`, the same list as `js/chat-filter.js`).
+  - `mute_player()`: the game's creator or an owner mutes a player in that game.
+- **UI** (`js/chat-ui.js`):
+  - a Chat button in the game bar with an unread badge;
+  - on desktop, a panel at the bottom left; on phones, a bottom sheet over the lower half of the map, collapsed with ▾.
+  - Read positions are kept per game in the browser.
+
+### Diplomacy between players
+Everything the AI diplomacy supports works between two people:
+- non-aggression pacts, right of passage, alliances;
+- trades and gifts;
+- asking an ally into a war;
+- white peace and peace with land.
+
+A proposal to a nation another person plays isn't judged by the AI. It becomes an offer to that player (`js/commands.js`, `{ human: true, expires }`), shown to them as a "from a player" popup. They accept or decline with the same answer orders, and the server applies the answer on its next tick, like any other order.
+
+Peace terms are checked again when accepted. Offers expire after the game's `proposal_hours` (default 24, 1–168) and can be withdrawn. The Diplomacy window lists pending proposals, to you and from you, with the time left.
+
+### Alerts while away
+- **The tick's event log.** The tick records what happened to each player (`js/game-events.js` → `public.game_events`):
+  - war declared on you, attacked, battle results;
+  - provinces lost or taken;
+  - proposals received, answered, withdrawn or expired;
+  - peace, treaties, game over.
+
+  Busy ticks are capped per kind, with the overflow counted.
+- **"While you were away"** (`js/away-ui.js`) comes first when a player returns, before any popups. `game_players.read_events_to` stores what was seen, so it shows once across devices.
+- **Web Push.**
+  - After a tick, players who aren't online (not seen for 3 minutes) and have a device saved get one notification, at most one per 30 minutes (`push_targets()`).
+  - Encryption and VAPID are done with WebCrypto in `js/web-push.js` (RFC 8291 / 8292; `tools/check-web-push.mjs` checks the RFC's test vector), so there is no paid service and no extra dependency.
+  - The private VAPID key is a function secret; the public one is in `private.push_config`.
+  - Opt in from Settings or from the away summary. Works on desktop browsers and Android Chrome in a tab. iPhone and iPad (iOS 16.4+) need the game added to the Home Screen; `manifest.webmanifest` makes that possible.
+  - Free-tier cost: one outbound request per notification, inside the tick that is already running.
+
+### Going live (owner)
+`SUPABASE_ACCESS_TOKEN=… node tools/mp-deploy.mjs --skip-measure` runs `docs/supabase-multiplayer-14.sql`, creates the VAPID keys once, and deploys the tick function.
+
+To do it by hand:
+1. Run the SQL file in the SQL editor.
+2. `supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=…` (from `generateVapidKeys()` in `js/web-push.js`).
+3. `insert into private.push_config (id, public_key) values (1, '<public key>')`.
+4. Redeploy the function.
+
+Without the VAPID keys everything works except push.
+
+### Tests
+| Test | What it covers |
+|---|---|
+| `node tools/check-mp-social.mjs` (in `npm test`) | Proposals, trades, calls to war and peace with land between two players on the real tick; expiry and withdrawal; the event log |
+| `node tools/check-chat.mjs`, `node tools/check-web-push.mjs` (in `npm test`) | Filter parity with the SQL; Web Push against RFC 8291 |
+| `npm run test:policies` | `supabase/test/multiplayer-14.sql`: who reads which messages, limits, mute, filter, events, push devices |
+| `npm run test:functions` | Events stored and a push sent by the Edge Function; 410 devices removed |
+| `tools/e2e/social.test.mjs` | Two accounts in the browser: chat (badges, private, allies, limits, filter, mute), an alliance, war and peace with land, the away summary |

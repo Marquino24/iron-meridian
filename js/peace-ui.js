@@ -59,7 +59,10 @@ export class PeaceUI {
     const max = C.maxCession(o);
     const valid = pids.length ? C.validTerms(me, o, pids) : { ok: true };
     const cost = pids.length ? C.demandCost(o, pids) : 0;
-    const chance = valid.ok ? ai.peaceChance(o, me, pids) : 0;
+    // Another player (multiplayer): they decide, so no odds.
+    const human = st.mpPlayers?.get(o);
+    const player = human && !human.me ? human : null;
+    const chance = valid.ok && !player ? ai.peaceChance(o, me, pids) : 0;
     const info = C.warInfo.get(me < o ? `${me}:${o}` : `${o}:${me}`);
     const days = Math.round((st.clock.time - (info?.start ?? st.clock.time)) / 864e5);
     const exh = Math.round(ai.exhaustion(o, me) * 100);
@@ -95,7 +98,9 @@ export class PeaceUI {
         <p class="peace-rule">Only land taken in this war, joined to your old border, never their capital. Each costs war score; the rest goes back to them.</p>
       </section>
       <footer class="peace-foot">
-        <div class="peace-chance ${valid.ok ? tone : 'bad'}"><b>${valid.ok ? pct(chance) : '—'}</b><small>${valid.ok ? `chance they accept${cost ? ` · demand costs ${cost} war score` : ''}` : esc(valid.reason)}</small></div>
+        ${player
+          ? `<div class="peace-chance ${valid.ok ? 'mid' : 'bad'}"><b>${valid.ok ? '?' : '—'}</b><small>${valid.ok ? `${esc(player.name)} decides (a player): the terms wait for their answer${cost ? ` · demand costs ${cost} war score` : ''}` : esc(valid.reason)}</small></div>`
+          : `<div class="peace-chance ${valid.ok ? tone : 'bad'}"><b>${valid.ok ? pct(chance) : '—'}</b><small>${valid.ok ? `chance they accept${cost ? ` · demand costs ${cost} war score` : ''}` : esc(valid.reason)}</small></div>`}
         <p class="peace-msg" role="status">${esc(this.message)}</p>
         <div class="btn-row">
           <button type="button" class="btn primary" data-peace="send" ${valid.ok ? '' : 'disabled'}>${pids.length ? `Demand ${pids.length} province${pids.length === 1 ? '' : 's'}` : 'Offer white peace'}</button>
@@ -122,7 +127,8 @@ export class PeaceUI {
     const name = st.getNation(o).shortName;
     const pids = [...this.picked];
     const r = this.sim.commands.issue('peace.propose', { nation: o, provinces: pids });
-    if (r.pending) { this.notice(`Peace terms sent to ${name}: the answer comes with the next server tick`); this.close(); return; }
+    const player = st.mpPlayers?.get(o);
+    if (r.pending) { this.notice(player && !player.me ? `Peace terms sent to ${player.name} (${name}): they decide` : `Peace terms sent to ${name}: the answer comes with the next server tick`); this.close(); return; }
     if (r.ok) {
       this.notice(pids.length ? `${name} accepts: you keep ${pids.length} province${pids.length === 1 ? '' : 's'}` : `${name} accepts a white peace`);
       this.close();

@@ -18,6 +18,13 @@
  * Pending offers made TO a nation (treaty, trade and join proposals, peace
  * offers and demands) are remembered here, so "accept" can only accept
  * something that was really offered.
+ *
+ * Between two people (multiplayer, step 14): a proposal, trade, call to war or
+ * peace terms sent to a nation another person plays isn't judged by the AI.
+ * It becomes an offer to that player ({ human: true, expires }), who accepts or
+ * declines it with the same answer orders; the server applies the answer on
+ * its next tick. Unanswered offers expire after ttlMs of real time (the game's
+ * proposal_hours), and the sender may withdraw one.
  */
 
 const int = (v) => Number.isInteger(v);
@@ -114,8 +121,15 @@ export const KINDS = {
   },
   'treaty.propose': {
     valid: (p) => int(p.nation) && str(p.type),
-    run: ({ sim, nation }, p) => {
+    run: (ctx, p) => {
+      const { state, sim, nation } = ctx;
       const D = sim.diplomacy;
+      if (human(state, nation, p.nation)) {
+        if (!['nap', 'passage', 'alliance'].includes(p.type)) return fail('Unknown treaty.');
+        if (sim.combat.atWar(nation, p.nation)) return fail('You are at war.');
+        if (D.has(nation, p.nation, p.type) || (p.type !== 'alliance' && D.has(nation, p.nation, 'alliance'))) return fail('Already in force.');
+        return toPlayer(ctx, p.nation, { kind: 'proposal', p: { kind: 'treaty', type: p.type, from: nation, to: p.nation } }, `treaty:${p.type}`);
+      }
       const r = D.accepts(p.nation, nation, p.type);
       if (!r.ok) { D.remember(p.nation, nation, 'pestered', 'Keeps making proposals', -2, 60); return { ok: false, error: r.reason, refused: true }; }
       D.sign(nation, p.nation, p.type);
@@ -128,11 +142,31 @@ export const KINDS = {
   },
   'war.ask-join': {
     valid: (p) => int(p.nation) && int(p.target),
-    run: ({ sim, nation }, p) => result(sim.diplomacy.askToJoin(nation, p.nation, p.target)),
+    run: (ctx, p) => {
+      const { state, sim, nation } = ctx;
+      if (human(state, nation, p.nation)) {
+        const D = sim.diplomacy, C = sim.combat;
+        if (!D.has(nation, p.nation, 'alliance')) return fail('Only allies can be asked.');
+        if (!C.atWar(nation, p.target)) return fail('You are not at war with them.');
+        if (C.atWar(p.nation, p.target)) return fail('Already fighting them.');
+        return toPlayer(ctx, p.nation, { kind: 'proposal', p: { kind: 'join', target: p.target, from: nation, to: p.nation } }, 'join');
+      }
+      return result(sim.diplomacy.askToJoin(nation, p.nation, p.target));
+    },
   },
   'trade.offer': {
     valid: (p) => int(p.nation) && amounts(p.give) && amounts(p.take),
-    run: ({ sim, nation }, p) => result(sim.diplomacy.trade(nation, p.nation, p.give, p.take)),
+    run: (ctx, p) => {
+      const { state, sim, nation } = ctx;
+      if (human(state, nation, p.nation)) {
+        // Checked now (you have what you offer, no war); their side when they accept.
+        const r = sim.diplomacy.judgeTrade(p.nation, nation, p.give, {}, { valueCheck: false });
+        if (!r.ok) return fail(r.reason);
+        if (!Object.values(p.take).some((v) => v > 0)) return fail('Ask for something, or send it as a gift.');
+        return toPlayer(ctx, p.nation, { kind: 'proposal', p: { kind: 'trade', give: p.give, take: p.take, from: nation, to: p.nation } }, 'trade');
+      }
+      return result(sim.diplomacy.trade(nation, p.nation, p.give, p.take));
+    },
   },
   'trade.gift': {
     valid: (p) => int(p.nation) && amounts(p.give),
@@ -141,17 +175,40 @@ export const KINDS = {
   // Answer a proposal (treaty, trade, join) a computer nation made to you.
   'proposal.answer': {
     valid: (p) => int(p.id) && typeof p.yes === 'boolean',
-    run: ({ sim, nation, commands }, p) => {
+    run: ({ state, sim, nation, commands }, p) => {
       const offer = commands.take(nation, p.id, 'proposal');
       if (!offer) return fail('That offer is no longer open.');
-      return result(sim.diplomacy.answer(offer.p, p.yes));
+      const r = result(sim.diplomacy.answer(offer.p, p.yes));
+      if (offer.human) state.events.emit('mp:answered', { offer, by: nation, to: offer.from, yes: p.yes, ok: r.ok, error: r.error });
+      return r;
     },
   },
   // --- Peace ---------------------------------------------------------------------------------
   // Your terms to a computer nation (the peace window): provinces you keep, none = white peace.
   'peace.propose': {
     valid: (p) => int(p.nation) && intList(p.provinces ?? [], 64),
-    run: ({ sim, nation }, p) => result(sim.ai.proposePeace(p.nation, nation, p.provinces ?? [])),
+    run: (ctx, p) => {
+      const { state, sim, nation } = ctx;
+      const pids = p.provinces ?? [];
+      if (human(state, nation, p.nation)) {
+        const C = sim.combat;
+        if (!C.atWar(nation, p.nation)) return fail('You are not at war with them.');
+        if (pids.length) { const v = C.validTerms(nation, p.nation, pids); if (!v.ok) return fail(v.reason); }
+        return toPlayer(ctx, p.nation, { kind: 'peace', ...(pids.length ? { provinces: [...pids] } : {}) }, pids.length ? 'peace:terms' : 'peace:white');
+      }
+      return result(sim.ai.proposePeace(p.nation, nation, pids));
+    },
+  },
+  // Take back a proposal you sent to another player.
+  'proposal.withdraw': {
+    valid: (p) => int(p.nation) && int(p.id),
+    run: ({ state, nation, commands }, p) => {
+      const o = commands.open(p.nation).find((x) => x.id === p.id);
+      if (!o || o.from !== nation || !o.human) return fail('That proposal is no longer open.');
+      commands.pending.get(p.nation).delete(p.id);
+      state.events.emit('mp:answered', { offer: o, by: p.nation, to: nation, yes: false, withdrawn: true });
+      return done();
+    },
   },
   // Answer a peace offer or a land demand made to you.
   'peace.answer': {
@@ -160,16 +217,34 @@ export const KINDS = {
       const offer = commands.take(nation, p.id, 'peace');
       if (!offer) return fail('That offer is no longer open.');
       const name = state.getNation(offer.from).shortName;
+      const told = (r) => { if (offer.human) state.events.emit('mp:answered', { offer, by: nation, to: offer.from, yes: p.yes, ok: r.ok, error: r.error }); return r; };
       if (!p.yes) {
         state.events.emit('feed', { kind: 'peace', tone: 'war', text: offer.provinces ? `You rejected ${name}'s peace terms` : `You declined ${name}'s peace offer` });
-        return done();
+        return told(done());
       }
-      if (!sim.combat.atWar(offer.from, nation)) return fail('That war is already over.');
+      if (!sim.combat.atWar(offer.from, nation)) return told(fail('That war is already over.'));
+      // A person's terms are checked again now: the front may have moved since they were sent.
+      if (offer.human && offer.provinces) { const v = sim.combat.validTerms(offer.from, nation, offer.provinces); if (!v.ok) return told(fail(`Those terms no longer hold: ${v.reason}`)); }
       const ok = offer.provinces ? sim.combat.makePeace(offer.from, nation, { cede: offer.from, keep: offer.provinces }) : sim.combat.makePeace(offer.from, nation);
-      return ok ? done() : fail('That is no longer possible.');
+      return told(ok ? done({ kept: offer.provinces?.length ?? 0 }) : fail('That is no longer possible.'));
     },
   },
 };
+
+/** Another person plays `n` (multiplayer): proposals to them wait for their answer. */
+function human(state, nation, n) { return n !== nation && !!state.humans?.has(n); }
+
+/** Send a proposal to a person: an offer kept until answered, withdrawn or expired. */
+function toPlayer({ state, commands, nation }, to, item, what) {
+  if (!state.getNation(to)) return fail('No such nation.');
+  const mine = commands.open(to).filter((o) => o.from === nation && o.human);
+  if (mine.length >= 5) return fail('They already have 5 proposals from you waiting. Wait for an answer.');
+  if (mine.some((o) => JSON.stringify(o.p ?? o.provinces ?? null) === JSON.stringify(item.p ?? item.provinces ?? null) && o.kind === item.kind)) return fail('You already sent them that. Wait for an answer.');
+  const expires = (state.realNow ?? Date.now()) + commands.ttlMs;
+  const id = commands.offer(to, { ...item, from: nation, human: true, expires, what });
+  state.events.emit('mp:proposal', { from: nation, to, id, kind: item.kind, what });
+  return done({ sent: true, offer: id, expires });
+}
 
 function ownArmy(sim, nation, id) { return sim.armies.list.get(id)?.nation === nation; }
 /** Systems answer { ok } / { error } / { ok: false, reason }: one shape. */
@@ -197,6 +272,7 @@ export class Commands {
   }
 
   reset() {
+    this.ttlMs ??= 24 * 3600e3; // how long a person's proposal waits for an answer (the game's proposal_hours)
     this.pending = new Map(); // nation → Map(id → offer)
     this.nextOffer = 1;
     this.log = [];
@@ -212,6 +288,21 @@ export class Commands {
 
   /** Offers open to a nation (newest last). */
   open(nation) { return [...(this.pending.get(nation)?.values() ?? [])]; }
+
+  /** Proposals `nation` sent to other people that are still waiting. → [{ to, ...offer }] */
+  sent(nation) {
+    const out = [];
+    for (const [to, m] of this.pending) for (const o of m.values()) if (o.from === nation && o.human) out.push({ to, ...o });
+    return out;
+  }
+
+  /** Drop people's proposals that waited past their time (server tick). → the expired [{ to, ...offer }] */
+  expire(now) {
+    const gone = [];
+    for (const [to, m] of this.pending) for (const [id, o] of m) if (o.human && o.expires <= now) { m.delete(id); gone.push({ to, ...o }); }
+    for (const o of gone) this.state.events.emit('mp:expired', o);
+    return gone;
+  }
 
   /** Remove and return an open offer of that kind, or null. */
   take(nation, id, kind) {

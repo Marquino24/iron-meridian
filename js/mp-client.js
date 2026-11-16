@@ -17,8 +17,12 @@
  *   • turns server-side changes into feed entries (land won or lost, wars,
  *     peace) and offers into the usual popups
  *
+ *   • (step 14) knows who plays which nation (state.mpPlayers, from the
+ *     roster), shows "while you were away" first when the event log has news
+ *     (and holds proposal popups until it's closed), and runs the chat panel
+ *
  * net: the lobby backend (js/lobby.js), with view / game / send / myCommands /
- * requestTick / subscribe / setStatus / touch.
+ * requestTick / subscribe / setStatus / touch / roster / events / markRead / chat…
  */
 
 import { unpack, restore } from './save.js';
@@ -30,8 +34,8 @@ const OPTIMISTIC = new Set(['army.move', 'army.stop', 'unit.recruit', 'unit.canc
 const POLL_MS = 30000, SEEN_MS = 120000;
 
 export class MultiplayerClient {
-  constructor({ state, sim, net, feed, notice, loadMapFor, onEnter, onLeave }) {
-    Object.assign(this, { state, sim, net, feed, notice, loadMapFor, onEnter, onLeave });
+  constructor({ state, sim, net, feed, notice, loadMapFor, onEnter, onLeave, chat, away, popups, pushState }) {
+    Object.assign(this, { state, sim, net, feed, notice, loadMapFor, onEnter, onLeave, chat, away, popups, pushState });
     this.game = null;
     this.tick = -1;
     this.orders = [];       // { id, kind, label, status, result, at }
@@ -45,6 +49,9 @@ export class MultiplayerClient {
 
   get active() { return !!this.game; }
 
+  /** The chat's unread count changed: update the badge. */
+  setUnread(n) { if (this.unread === n) return; this.unread = n; this.render(); }
+
   /** Enter a game: load the view, start predicting, listen for ticks. */
   async enter(game, seat) {
     this.leave(true);
@@ -53,24 +60,64 @@ export class MultiplayerClient {
     this.tick = -1;
     this.orders = [];
     this.seenOffers = new Set();
+    this.state.mpAnswered = new Set();
     document.body.classList.add('mp');
-    this.state.multiplayer = { gameId: game.id };
+    this.state.multiplayer = { gameId: game.id, proposalHours: game.proposal_hours ?? 24 };
+    this.lastEvent = seat.read_events_to ?? 0;
+    this.awayEvents = [];
+    // Proposal popups wait behind "while you were away".
+    this.popups?.hold(true);
     let v = await this.net.view(game.id, this.nation);
     if (!v && game.status === 'running') {
       // Not ticked yet (just started): ask for the first tick.
       await this.net.requestTick(game.id).catch(() => null);
       v = await this.net.view(game.id, this.nation);
     }
-    if (!v) { this.leave(); throw new Error('The game hasn\'t started yet: its first tick sets up the world.'); }
+    if (!v) { this.popups?.hold(false); this.leave(); throw new Error('The game hasn\'t started yet: its first tick sets up the world.'); }
     await this.loadMapFor(game);
+    await this.refreshRoster();
     await this.apply(v, { first: true });
-    this.unsubscribe = this.net.subscribe(game.id, (what) => this.onChange(what));
+    this.unsubscribe = this.net.subscribe(game.id, (what, row) => this.onChange(what, row));
     this.poll = setInterval(() => this.refresh(), POLL_MS);
     this.seen = setInterval(() => this.net.touch(game.id).catch(() => {}), SEEN_MS);
     this.net.touch(game.id).catch(() => {});
     await this.refreshOrders();
     this.render();
     this.onEnter?.(this);
+    await this.chat?.enter(this);
+    this.render();
+    // Not awaited: the summary stays up until the player closes it.
+    this.awayDone = this.showAway(seat).catch((e) => { console.error(e); this.popups?.hold(false); });
+  }
+
+  /** "While you were away": the events since this player last looked, before any popups. */
+  async showAway(seat) {
+    const events = await this.net.events(this.game.id, this.lastEvent).catch(() => []);
+    this.awayEvents = events;
+    if (events.length && this.away) {
+      const push = { state: await this.pushState?.().catch(() => 'unsupported') };
+      const done = this.away.show(events, { since: seat.last_seen, push });
+      this.state.events.emit('mp:away', { count: events.length });
+      await done;
+    }
+    if (events.length) await this.markEvents(events.at(-1).id);
+    this.popups?.hold(false);
+  }
+
+  async markEvents(id) {
+    if (!this.game || id <= (this.readTo ?? 0)) return;
+    this.lastEvent = Math.max(this.lastEvent, id);
+    this.readTo = id;
+    await this.net.markRead(this.game.id, id).catch(() => {});
+  }
+
+  /** Who plays which nation (state.mpPlayers: nation → { name, me, creator, muted, … }). */
+  async refreshRoster() {
+    if (!this.game) return;
+    const rows = await this.net.roster(this.game.id).catch(() => null);
+    if (!rows || !this.game) return;
+    this.state.mpPlayers = new Map(rows.map((r) => [r.nation_id, r]));
+    this.state.events.emit('mp:roster', this.state.mpPlayers);
   }
 
   /** Back to the menu (the game goes on without us). */
@@ -83,7 +130,11 @@ export class MultiplayerClient {
     this.retry = null;
     this.game = null;
     this.state.multiplayer = null;
+    this.state.mpPlayers = null;
     this.state.humans = new Set();
+    this.chat?.leave();
+    this.away?.close();
+    this.popups?.hold(false);
     this.sim.ai.enabled = true;
     document.body.classList.remove('mp');
     this.el.hidden = true;
@@ -91,10 +142,13 @@ export class MultiplayerClient {
     if (!silent) this.onLeave?.();
   }
 
-  async onChange(what) {
+  async onChange(what, row) {
     if (!this.game) return;
     if (what === 'commands') { await this.refreshOrders(); return; }
+    if (what === 'chat') { await this.chat?.onMessage(row); this.render(); return; }
     await this.refresh();
+    // The demo and the browser tests' fake Realtime send one nudge for everything.
+    if (!row) await this.chat?.fetch();
   }
 
   /** Fetch the game row and, if the server ticked, the new view. */
@@ -106,9 +160,15 @@ export class MultiplayerClient {
     this.game = { ...this.game, ...g };
     if (statusChanged) this.onStatus();
     if ((g.tick ?? 0) > this.tick) {
+      await this.refreshRoster();
       const v = await this.net.view(g.id, this.nation).catch(() => null);
       if (v && v.tick > this.tick) await this.apply(v);
       await this.refreshOrders();
+      // News from this tick: seen live (feed and popups), so read, unless the summary is still up.
+      if (!this.away?.open) {
+        const ev = await this.net.events(g.id, this.lastEvent).catch(() => []);
+        if (ev.length) { this.lastEvent = ev.at(-1).id; if (document.visibilityState !== 'hidden') await this.markEvents(this.lastEvent); this.state.events.emit('mp:events', ev); }
+      }
     }
     this.render();
   }
@@ -177,6 +237,9 @@ export class MultiplayerClient {
 
   /** New offers made to this player (kept by the server) → the usual popups. */
   offers() {
+    const answered = this.state.mpAnswered ?? new Set();
+    // Answered here but not yet applied by the server: keep it out of the lists.
+    for (const id of answered) this.sim.commands.pending.get(this.nation)?.delete(id);
     for (const o of this.sim.commands.open(this.nation)) {
       if (this.seenOffers.has(o.id)) continue;
       this.seenOffers.add(o.id);
@@ -263,6 +326,7 @@ export class MultiplayerClient {
       <span class="mp-tick">tick ${this.tick}${next != null ? ` · next ≤ ${next} min` : ''}</span>
       ${creator && g.status === 'running' ? '<button type="button" class="btn ghost small" data-mp="pause">Pause</button>' : ''}
       ${creator && g.status === 'paused' ? '<button type="button" class="btn ghost small" data-mp="resume">Resume</button>' : ''}
+      ${this.chat ? `<button type="button" class="btn ghost small mp-chat-btn" data-mp="chat" aria-label="Chat${this.unread ? `, ${this.unread} unread` : ''}">Chat${this.unread ? `<b class="badge">${this.unread > 99 ? '99+' : this.unread}</b>` : ''}</button>` : ''}
       <button type="button" class="btn ghost small" data-mp="menu">Menu</button>`;
     const rows = this.orders.slice(0, 5).map((o) => `<li class="mpo st-${o.status}" title="${esc(o.result ?? '')}">
       <span class="mpo-dot" aria-hidden="true"></span><span class="mpo-label">${esc(o.label)}</span>
@@ -276,6 +340,7 @@ export class MultiplayerClient {
     if (!b) return;
     const a = b.dataset.mp;
     if (a === 'menu') { this.leave(); return; }
+    if (a === 'chat') { this.chat?.toggle(); return; }
     try {
       if (a === 'pause' || a === 'resume') {
         await this.net.setStatus(this.game.id, a === 'pause' ? 'paused' : 'running');
@@ -305,6 +370,12 @@ export function describe(cmd, state, sim) {
     case 'war.declare': return `Declare war on ${nation(p.target)}`;
     case 'peace.propose': return `Peace terms to ${nation(p.nation)}`;
     case 'peace.answer': case 'proposal.answer': return `Answer offer (${p.yes ? 'yes' : 'no'})`;
+    case 'proposal.withdraw': return `Withdraw proposal to ${nation(p.nation)}`;
+    case 'treaty.propose': return `Propose ${p.type === 'nap' ? 'pact' : p.type} to ${nation(p.nation)}`;
+    case 'treaty.cancel': return `End ${p.type === 'nap' ? 'pact' : p.type} with ${nation(p.nation)}`;
+    case 'trade.offer': return `Trade offer to ${nation(p.nation)}`;
+    case 'trade.gift': return `Gift to ${nation(p.nation)}`;
+    case 'war.ask-join': return `Ask ${nation(p.nation)} to join the war`;
     default: return cmd.kind;
   }
 }
