@@ -1,4 +1,4 @@
--- Behaviour tests for docs/supabase-setup.sql. Each block acts as a specific user, the way
+-- Behavior tests for docs/supabase-setup.sql. Each block acts as a specific user, the way
 -- PostgREST does (role + JWT claims), and asserts what must succeed or fail.
 \set ON_ERROR_STOP on
 \set QUIET on
@@ -71,7 +71,7 @@ commit;
 -- Owner: auto-approved, sees everyone, can change status (and only status).
 begin;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
-select pg_temp.check(public.is_owner(), 'owner recognised (case-insensitive email, confirmed)');
+select pg_temp.check(public.is_owner(), 'owner recognized (case-insensitive email, confirmed)');
 insert into public.beta_users (user_id, provider) values ('00000000-0000-0000-0000-00000000000a', 'x');
 select pg_temp.check((select status = 'approved' from public.beta_users where user_id = auth.uid()), 'owner row auto-approved');
 select pg_temp.check((select count(*) = 3 from public.beta_users), 'owner sees all rows');
@@ -93,7 +93,7 @@ commit;
 -- The real owner, signing in with Discord (any provider works: matched by confirmed email).
 begin;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
-select pg_temp.check(public.is_owner(), 'listed owner recognised via Discord, email case ignored');
+select pg_temp.check(public.is_owner(), 'listed owner recognized via Discord, email case ignored');
 select pg_temp.check((select count(*) >= 3 from public.beta_users), 'second owner also sees all rows');
 select pg_temp.expect_error($$select * from private.owner_emails$$, 'signed-in user reading the owner list');
 select pg_temp.expect_error($$insert into private.owner_emails values ('me@evil.com')$$, 'signed-in user adding themselves as owner');

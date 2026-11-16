@@ -218,8 +218,21 @@ mark = lastEvent();
 const w3 = send('bea', FR, 'war.declare', { target: IT });
 await tick();
 check(cmd(w3).status === 'applied', 'Bea goes to war with Italy (the computer)');
+// A sure battle: a French field army is put next to an Italian army and ordered onto it.
+let attack = null;
+await editState(({ state, sim }) => {
+  const A = sim.armies;
+  const it = [...A.list.values()].find((a) => a.nation === IT && a.kind === 'land' && !a.seg && a.units.length && !A.isSea(a.node));
+  const fr = [...A.list.values()].find((a) => a.nation === FR && a.kind === 'land' && !a.garrison && a.units.length);
+  const next = A.neighbors(it.node, 'land').find((n) => !A.isSea(n) && ![...A.list.values()].some((x) => x.node === n && x.nation !== FR));
+  Object.assign(fr, { node: next, seg: null, path: [], dest: null });
+  A.changed();
+  attack = { army: fr.id, to: it.node, place: state.getProvince(it.node)?.name };
+});
+const atk = send('bea', FR, 'army.move', attack);
 // Run a game month: Italy and France fight along the Alps.
 for (let i = 0; i < 24; i++) await tick();
+check(cmd(atk).status === 'applied', `Bea's army attacks the Italians at ${attack.place}`);
 const fe = events(FR, mark);
 const kinds = [...new Set(fe.map((e) => e.kind))];
 console.log(`     Bea's log over a month of war (${fe.length} rows): ${kinds.join(', ')}`);

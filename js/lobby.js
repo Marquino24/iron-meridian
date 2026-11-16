@@ -49,9 +49,11 @@ export class SupabaseLobby {
   async list() { return check(await this.db.rpc('open_games')) ?? []; }
 
   async create({ name, era, mapSeed, minutesPerDay, maxPlayers, inactiveDays = 7, chatFilter = false, proposalHours = 24 }) {
-    return check(await this.db.from('games')
-      .insert({ name, era, map_seed: era === 'fictional' ? mapSeed : null, minutes_per_day: minutesPerDay, max_players: maxPlayers, inactive_days: inactiveDays, chat_filter: chatFilter, proposal_hours: proposalHours })
-      .select().single());
+    const row = { name, era, map_seed: era === 'fictional' ? mapSeed : null, minutes_per_day: minutesPerDay, max_players: maxPlayers, inactive_days: inactiveDays };
+    const r = await this.db.from('games').insert({ ...row, chat_filter: chatFilter, proposal_hours: proposalHours }).select().single();
+    // Before docs/supabase-multiplayer-14.sql has run, those two columns don't exist yet: create the game without them.
+    if (r.error && /chat_filter|proposal_hours|PGRST204/.test(`${r.error.code ?? ''} ${r.error.message ?? ''}`)) return check(await this.db.from('games').insert(row).select().single());
+    return check(r);
   }
 
   async taken(gameId) { return check(await this.db.rpc('taken_nations', { g: gameId })) ?? []; }

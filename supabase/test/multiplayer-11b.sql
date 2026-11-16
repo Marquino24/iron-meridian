@@ -1,4 +1,4 @@
--- Behaviour tests for docs/supabase-multiplayer-11b.sql (after multiplayer.sql's
+-- Behavior tests for docs/supabase-multiplayer-11b.sql (after multiplayer.sql's
 -- tests, by supabase/test/run.sh): lifecycle, fogged views, limits, tick leases.
 \set ON_ERROR_STOP on
 \set QUIET on
