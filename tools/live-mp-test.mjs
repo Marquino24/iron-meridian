@@ -10,6 +10,10 @@
 // pg_cron schedule to tick the game with nobody online → comes back.
 // Everything it created (accounts, owner entries, the game) is removed at the
 // end, also when a step fails. Keys and passwords are never printed.
+// Step 14 on the live site: chat (everyone + private, unread badge, stored with
+// row-level security), an alliance proposed by Ada that Bea accepts from the
+// notification, and Bea's "While you were away" summary after scheduled ticks.
+// Bea plays on a phone-sized screen. Screenshots go to SHOTS_DIR if set.
 import { chromium } from 'playwright-core';
 import { randomBytes } from 'node:crypto';
 import { chromePath } from './chrome-path.mjs';
@@ -21,9 +25,13 @@ const PUBLISHABLE = 'sb_publishable_zMloPRCzrr45_irjARhcRQ_6NtetEZE';
 const TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
 if (!TOKEN) { console.error('Set SUPABASE_ACCESS_TOKEN.'); process.exit(1); }
 const WAIT_MIN = Number(process.argv.find((a) => a.startsWith('--wait-minutes='))?.split('=')[1] ?? 6);
+const SHOTS = process.env.SHOTS_DIR ?? null;
 let failures = 0;
 const check = (cond, label) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${label}`); if (!cond) failures++; };
 const lit = (s) => `'${String(s).replaceAll("'", "''")}'`;
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+const PHONE = { width: 390, height: 844 };
+const viewport = (p) => (p.phone ? PHONE : { width: 1280, height: 860 });
 
 async function sql(query) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
@@ -41,7 +49,7 @@ const admin = (path, init = {}) => fetch(`${URL_BASE}/auth/v1/admin/${path}`, { 
 const tag = randomBytes(3).toString('hex');
 const people = [
   { name: 'Live Test Ada', email: `im-live-test-ada-${tag}@example.com`, nation: 'German Reich' },
-  { name: 'Live Test Bea', email: `im-live-test-bea-${tag}@example.com`, nation: 'France' },
+  { name: 'Live Test Bea', email: `im-live-test-bea-${tag}@example.com`, nation: 'France', phone: true },
 ];
 let browser = null, gameId = null;
 try {
@@ -68,7 +76,7 @@ try {
   browser = await chromium.launch({ executablePath: chromePath() });
   const errors = [];
   for (const p of people) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const ctx = await browser.newContext({ viewport: viewport(p), deviceScaleFactor: SHOTS ? 2 : 1 });
     await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [`sb-${REF}-auth-token`, JSON.stringify(p.session)]);
     p.page = await ctx.newPage();
     p.page.on('pageerror', (e) => errors.push(`${p.name}: ${e.message}`));
@@ -77,6 +85,27 @@ try {
     check(!(await p.page.locator('[data-menu="multi"]').isDisabled()), `${p.name}: signed in on the live site, Multiplayer enabled`);
   }
   const [A, B] = people.map((p) => p.page);
+  const issue = (p, kind, payload) => p.evaluate(([k, pl]) => window.ironMeridian.commands.issue(k, pl), [kind, payload]);
+  const waitApplied = (p, kind) => p.waitForFunction((k) => window.ironMeridian.mpClient.orders.some((o) => o.kind === k && (o.status === 'applied' || o.status === 'rejected')), kind, { timeout: 120000 });
+  const clearPopups = (p) => p.evaluate(() => { let n = 0; while (!document.getElementById('diplo-modal').hidden && n++ < 20) document.querySelector('#diplo-modal [data-diplo="decline"], #diplo-modal [data-diplo="ok"]')?.click(); });
+  const closeAway = async (p) => { if (await p.locator('#away-modal:not([hidden])').count()) await p.click('#away-modal [data-away="close"]'); };
+  async function bar(p, what) {
+    for (let i = 0; i < 5; i++) {
+      await clearPopups(p);
+      try { await p.click(`#mp-bar [data-mp="${what}"]`, { timeout: 3000 }); return; } catch { /* a popup got in the way */ }
+    }
+    throw new Error(`could not press ${what}`);
+  }
+  async function popup(p, re, timeout = 30000) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout) {
+      const txt = await p.evaluate(() => { const el = document.getElementById('diplo-modal'); return el.hidden ? null : el.textContent; });
+      if (txt && re.test(txt)) return txt;
+      if (txt) await p.evaluate(() => document.querySelector('#diplo-modal [data-diplo="decline"], #diplo-modal [data-diplo="ok"]')?.click());
+      await p.waitForTimeout(400);
+    }
+    throw new Error(`no popup matching ${re}`);
+  }
 
   // Lobby: Ada creates, both join, Ada starts.
   await A.click('[data-menu="multi"]');
@@ -139,9 +168,54 @@ try {
   const cmds = await sql(`select kind, status, result, tick from public.game_commands where game_id = ${lit(gameId)} order by id`);
   check(cmds.length === 3, `in the database: ${cmds.map((c) => `${c.kind} ${c.status}${c.result ? ` (${c.result})` : ''} @tick ${c.tick}`).join('; ')}`);
 
-  // Nobody online: both leave; the schedule ticks the game.
-  for (const p of [A, B]) await p.click('#mp-bar [data-mp="menu"]');
-  for (const p of people) await p.page.context().close();
+  // --- Step 14: chat ---
+  const DE = await A.evaluate(() => window.ironMeridian.state.playerNationId);
+  const FR = await B.evaluate(() => window.ironMeridian.state.playerNationId);
+  for (const p of [A, B]) await closeAway(p);
+  await bar(A, 'chat');
+  await A.waitForSelector('#chat-panel:not([hidden]) textarea');
+  await A.fill('#chat-panel textarea', 'Hello from Berlin! Shall we talk?');
+  await A.press('#chat-panel textarea', 'Enter');
+  await A.waitForSelector('.chat-msg.mine:has-text("Hello from Berlin")', { timeout: 20000 });
+  const badge = await B.waitForFunction(() => /Chat\s*1/.test(document.querySelector('#mp-bar [data-mp="chat"]')?.textContent ?? ''), null, { timeout: 30000 }).then(() => true, () => false);
+  check(badge, 'chat: Ada writes to everyone; Bea gets an unread badge (1) through Realtime');
+  await bar(B, 'chat');
+  await B.waitForSelector('.chat-msg:has-text("Hello from Berlin")', { timeout: 20000 });
+  check(/Ada/.test(await B.textContent('.chat-msg:has-text("Hello from Berlin") .chat-meta')), 'Bea reads it, signed by Ada');
+  await B.click('.chat-tab[data-chan^="dm:"]');
+  await B.fill('#chat-panel textarea', 'Only between us: I want peace on the Rhine.');
+  await B.click('#chat-panel [type="submit"]');
+  await B.waitForSelector('.chat-msg.mine:has-text("Only between us")', { timeout: 20000 });
+  const dmBadge = await A.waitForFunction(() => /\d/.test(document.querySelector('.chat-tab[data-chan^="dm:"]')?.textContent ?? ''), null, { timeout: 30000 }).then(() => true, () => false);
+  check(dmBadge, 'Bea answers privately; Ada sees it under the Bea tab (unread)');
+  check(await A.locator('.chat-list .chat-msg:has-text("Only between us")').count() === 0, 'the private message is not in Ada\'s Everyone channel');
+  await shot(B, 'live-chat-phone');
+  await A.click('.chat-tab[data-chan^="dm:"]');
+  await A.waitForSelector('.chat-msg:has-text("Only between us")', { timeout: 20000 });
+  await shot(A, 'live-chat-desktop');
+  const rows = await sql(`select channel, recipients from public.game_chat where game_id = ${lit(gameId)} order by id`);
+  check(rows.length === 2 && rows[0].channel === 'global' && rows[1].channel === 'dm' && JSON.stringify(rows[1].recipients) === JSON.stringify([FR, DE]), `in the database: ${rows.map((r) => `${r.channel}${r.recipients ? ` to [${r.recipients}]` : ''}`).join(', ')}`);
+  for (const p of [A, B]) await p.click('#chat-panel [data-chat="close"]');
+
+  // --- Step 14: an alliance between the two players ---
+  await issue(A, 'treaty.propose', { nation: FR, type: 'alliance' });
+  await waitApplied(A, 'treaty.propose');
+  const pop = await popup(B, /FROM A PLAYER/, 90000);
+  check(/proposes an alliance/.test(pop) && /From Live Test Ada/.test(pop) && /Expires in 2[34] h/.test(pop), `Bea's notification: "${pop.replace(/\s+/g, ' ').trim().slice(0, 140)}"`);
+  await shot(B, 'live-proposal-phone');
+  await B.click('#diplo-modal [data-diplo="accept"]');
+  await waitApplied(B, 'proposal.answer');
+  const allied = await A.waitForFunction((fr) => window.ironMeridian.sim.diplomacy.has(window.ironMeridian.state.playerNationId, fr, 'alliance'), FR, { timeout: 90000 }).then(() => true, () => false);
+  const alliances = (await sql(`select alliances from public.games where id = ${lit(gameId)}`))[0]?.alliances ?? [];
+  check(allied && alliances.some(([a, b]) => (a === DE && b === FR) || (a === FR && b === DE)), `Bea accepts: allied on Ada's screen and in games.alliances (${JSON.stringify(alliances)})`);
+
+  // Nobody online: Bea leaves, Ada sends her a trade offer and leaves; the schedule ticks the game.
+  await bar(B, 'menu');
+  await B.context().close();
+  await issue(A, 'trade.offer', { nation: FR, give: { money: 200 }, take: { food: 50 } });
+  await waitApplied(A, 'trade.offer');
+  await bar(A, 'menu');
+  await A.context().close();
   const before = (await sql(`select tick, game_time, ticked_at from public.games where id = ${lit(gameId)}`))[0];
   console.log(`     waiting ${WAIT_MIN} minutes with nobody online (tick ${before.tick})…`);
   await new Promise((r) => setTimeout(r, WAIT_MIN * 60000));
@@ -166,6 +240,26 @@ try {
   await A2.click('[data-lobby="enter"]');
   await A2.waitForFunction((t) => window.ironMeridian.mpClient?.tick >= t, after.tick, { timeout: 120000 });
   check(true, `Ada back: she sees tick ${await A2.evaluate(() => window.ironMeridian.mpClient.tick)}`);
+
+  // Bea comes back on her phone: "While you were away" first.
+  const ctxB = await browser.newContext({ viewport: PHONE, deviceScaleFactor: SHOTS ? 2 : 1 });
+  await ctxB.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [`sb-${REF}-auth-token`, JSON.stringify(people[1].session)]);
+  const B2 = await ctxB.newPage();
+  B2.on('pageerror', (e) => errors.push(`Bea (back): ${e.message}`));
+  await B2.goto(`${SITE}?era=ww2`);
+  await B2.waitForSelector('#main-menu:not([hidden])', { timeout: 90000 });
+  await B2.click('[data-menu="multi"]');
+  await B2.click(`.lobby-open:has-text("Live test ${tag}")`);
+  await B2.waitForSelector('[data-lobby="enter"]');
+  await B2.click('[data-lobby="enter"]');
+  await B2.waitForSelector('#away-modal:not([hidden])', { timeout: 120000 });
+  const away = (await B2.textContent('#away-modal')).replace(/\s+/g, ' ');
+  check(/WHILE YOU WERE AWAY/i.test(away) && /trade \(200 money for 50 food\)/.test(away), `Bea's return: "${(await B2.textContent('#away-modal h2')).trim()}", lists Ada's trade offer`);
+  check(await B2.locator('#diplo-modal:not([hidden])').count() === 0, 'proposal popups wait behind the summary');
+  await shot(B2, 'live-away-phone');
+  await B2.click('#away-modal [data-away="close"]');
+  const read = (await sql(`select read_events_to, (select max(id) from public.game_events e where e.game_id = p.game_id and e.nation_id = p.nation_id) as last from public.game_players p where game_id = ${lit(gameId)} and nation_id = ${FR}`))[0];
+  check(Number(read.read_events_to) > 0 && Number(read.read_events_to) >= Number(read.last), `marked read on the server (read_events_to ${read.read_events_to}, newest event ${read.last})`);
   check(!errors.length, `no page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 } catch (e) {
   failures++;
