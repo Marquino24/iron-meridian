@@ -114,6 +114,43 @@ export class CommandUI {
     }
     this.el.resources.classList.toggle('penalty', inc.factor < 1);
     if (!this.el.tip.hidden) this.renderTip();
+    this.popGains(s, E.keys);
+  }
+
+  /**
+   * "+N" pop-ups under the resource chips (step 15): what came in over the last
+   * few seconds, not every hourly tick; at once for a big one-off gain (a trade,
+   * a conquest). Spending just moves the baseline.
+   */
+  popGains(stock, keys) {
+    const st = this.state;
+    if (st.phase !== 'playing' || !(st.clock?.speed > 0)) { this.gainBase = null; return; }
+    const now = performance.now();
+    this.gainBase ??= {};
+    for (const k of keys) {
+      const v = stock[k] ?? 0, b = this.gainBase[k];
+      if (!b) { this.gainBase[k] = { v, t: now }; continue; }
+      if (v < b.v) { b.v = v; b.t = now; continue; }
+      const d = v - b.v;
+      if (d >= 1 && (now - b.t >= 4000 || d >= Math.max(50, b.v * 0.1))) {
+        this.popChip(k, `+${fmtNum(d)}`);
+        b.v = v; b.t = now;
+      }
+    }
+  }
+
+  popChip(k, text) {
+    const chip = this.el.chips.querySelector(`[data-res="${k}"]`);
+    if (!chip) return;
+    chip.querySelector('.res-pop')?.remove();
+    const el = document.createElement('span');
+    el.className = 'res-pop';
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = text;
+    chip.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+    setTimeout(() => el.remove(), 2500);
+    this.pops = (this.pops ?? 0) + 1;
   }
 
   // --- Army panel ----------------------------------------------------------------

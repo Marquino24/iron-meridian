@@ -115,6 +115,7 @@ export class Camera {
   /** Animate to a world point and zoom. */
   flyTo(x, y, zoom = this.zoom, duration = 0.9) {
     this.velX = this.velY = 0;
+    duration *= this.motionScale ?? 1; // shorter with "reduce motion" (feel.js)
     this.flight = {
       from: { x: this.x, y: this.y, z: this.zoom },
       to: { x, y, z: clamp(zoom, this.minZoom, this.maxZoom) },

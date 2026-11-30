@@ -301,6 +301,7 @@ export class Renderer {
     this.images = {};              // style imagery, filled by setImage()
     this.hasLetterSpacing = 'letterSpacing' in this.ctx;
     this.lastFrameMs = 0;
+    this.pulses = []; // capture flashes (pulse())
     this.sim = null;               // { armies, combat }, set by main.js
     this.hits = [];                // clickable counters/battles from the last frame
     this.fx = new MapFx(this);
@@ -581,6 +582,7 @@ export class Renderer {
       ctx.stroke(paths[sel]);
     }
 
+    if (this.pulses.length) this.drawPulses(ctx, px);
     drawRoutes(this, ctx, px);
 
     // Screen-space overlay: icons and labels stay a constant pixel size.
@@ -591,6 +593,46 @@ export class Renderer {
 
     this.lastFrameMs = performance.now() - t0;
     return true;
+  }
+
+  /**
+   * A province changed hands (step 15): it flashes in its new owner's color
+   * with a bright outline and, unless motion is reduced, a ring spreading out.
+   */
+  pulse(pid, { reduce = false } = {}) {
+    if (!this.state.provinces[pid]) return;
+    this.pulses = this.pulses.filter((p) => p.pid !== pid);
+    if (this.pulses.length >= 12) this.pulses.shift();
+    this.pulses.push({ pid, t0: performance.now(), dur: reduce ? 700 : 1400, reduce });
+    this.dirty = true;
+  }
+
+  drawPulses(ctx, px) {
+    const now = performance.now(), paths = this.cache.provincePaths, st = this.state;
+    this.pulses = this.pulses.filter((p) => now - p.t0 < p.dur);
+    for (const p of this.pulses) {
+      const a = (now - p.t0) / p.dur, path = paths[p.pid], prov = st.provinces[p.pid];
+      if (!path || !prov) continue;
+      const color = st.getNation(prov.owner)?.color ?? '#ffffff';
+      ctx.globalAlpha = 0.6 * (1 - a) ** 1.5;
+      ctx.fillStyle = color;
+      ctx.fill(path, 'evenodd');
+      ctx.globalAlpha = 1 - a;
+      ctx.strokeStyle = '#fff6d8';
+      ctx.lineWidth = (5 - 3 * a) * px;
+      ctx.stroke(path);
+      if (!p.reduce) {
+        const r = st.map.provinceScale * (0.35 + 0.9 * a);
+        ctx.globalAlpha = 0.8 * (1 - a);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3 * px;
+        ctx.beginPath();
+        ctx.arc(prov.center.x, prov.center.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (this.pulses.length) this.dirty = true;
   }
 
   /**

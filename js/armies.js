@@ -255,7 +255,11 @@ export class Armies {
     if (!army.seg) p = this.pos[army.node];
     else {
       const a = this.pos[army.seg.from], b = this.pos[army.seg.to];
-      const t = Math.min(1, army.seg.done / army.seg.hours);
+      const u = Math.min(1, army.seg.done / army.seg.hours);
+      // Drawing only: a march eases off from standing and eases into its last stop,
+      // at full speed through the provinces in between (the speeds match at each joint).
+      const first = !!army.seg.rest, last = !army.path?.length;
+      const t = first && last ? u * u * (3 - 2 * u) : first ? u * u * (2 - u) : last ? u + u * u - u * u * u : u;
       p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
     }
     // Multiplayer: after the server corrects a prediction, the marker glides
@@ -287,7 +291,7 @@ export class Armies {
     army.dest = target;
     army.retreating = false;
     army.fresh = false;
-    if (!army.seg) this.startHop(army);
+    if (!army.seg) { this.startHop(army); if (army.seg) army.seg.rest = true; } // from standing: the marker eases off (armyPos)
     this.changed();
     return { ok: true, hours: r.hours };
   }

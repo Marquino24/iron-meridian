@@ -62,6 +62,7 @@ import { Onboarding } from './onboarding.js';
 import { Tips } from './tips.js';
 import { Tutorial, SCENARIO, setupScenario } from './tutorial.js';
 import { GameAudio } from './audio.js';
+import { Feel } from './feel.js';
 
 const canvas = document.getElementById('map-canvas');
 const state = new GameState();
@@ -811,6 +812,9 @@ state.events.on('select:army', (id) => {
 });
 state.events.on('phase', (phase) => document.body.classList.toggle('in-game', phase === 'playing'));
 
+// --- Game feel (step 15): battle shake and flash, capture flashes, reduce motion ---
+const feel = new Feel({ settings, state, sim, camera, renderer, canvas });
+
 // --- Sound (step 15): effects for the player's own events, music while playing ---
 const audio = new GameAudio(settings);
 state.events.on('map:loaded', (m) => audio.setEra(m.era?.id ?? 'fictional'));
@@ -975,4 +979,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.ironMeridian = { audio, get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };
+window.ironMeridian = { audio, feel, get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };
