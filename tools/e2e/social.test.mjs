@@ -201,6 +201,7 @@ await clearPopups(A);
 await shot(A, 'diplomacy-human-desktop');
 const pop = await popup(B, /FROM A PLAYER/);
 check(/PROPOSAL FROM A PLAYER/.test(pop) && /proposes an alliance/.test(pop) && /From Ada/.test(pop) && /Expires in 1[12] h/.test(pop), 'Bea\'s notification: "PROPOSAL FROM A PLAYER … From Ada … Expires in 12 h"');
+check(!/opinion of you/.test(pop), 'no computer "opinion of you" on a person\'s proposal');
 await shot(B, 'proposal-phone');
 await B.click('#diplo-modal [data-diplo="accept"]');
 await waitApplied(B, 'proposal.answer');

@@ -81,7 +81,8 @@ export class DiplomacyUI {
     const theirs = Math.round(ai.powerOf(from)), ours = Math.round(ai.powerOf(st.playerNationId));
     const Dp = this.sim.diplomacy;
     const op = Dp ? Dp.opinion(from, st.playerNationId) : null;
-    const opLine = op ? `<dt>Their opinion of you</dt><dd class="${op.value >= 0 ? 'pos' : 'neg'}">${op.value > 0 ? '+' : ''}${op.value}</dd>` : '';
+    // The computer's opinion means nothing when a person decides.
+    const opLine = op && !this.open.human ? `<dt>Their opinion of you</dt><dd class="${op.value >= 0 ? 'pos' : 'neg'}">${op.value > 0 ? '+' : ''}${op.value}</dd>` : '';
     // A person sent it (multiplayer): their name, and how long the offer stays open.
     const player = this.open.human ? st.mpPlayers?.get(from) : null;
     const left = this.open.expires ? Math.max(0, this.open.expires - Date.now()) : 0;
