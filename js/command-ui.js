@@ -142,12 +142,19 @@ export class CommandUI {
   popChip(k, text) {
     const chip = this.el.chips.querySelector(`[data-res="${k}"]`);
     if (!chip) return;
-    chip.querySelector('.res-pop')?.remove();
+    const r = chip.getBoundingClientRect();
+    if (!r.width || r.right < 0 || r.left > innerWidth) return; // scrolled out of view (phones)
+    document.querySelector(`.res-pop[data-res-pop="${k}"]`)?.remove();
+    // In a fixed layer under the chip, not inside it: the strip scrolls (and clips) on phones,
+    // and the number itself stays readable.
     const el = document.createElement('span');
     el.className = 'res-pop';
+    el.dataset.resPop = k;
     el.setAttribute('aria-hidden', 'true');
     el.textContent = text;
-    chip.appendChild(el);
+    el.style.left = `${Math.round(r.left + r.width / 2)}px`;
+    el.style.top = `${Math.round(r.bottom + 2)}px`;
+    document.body.appendChild(el);
     el.addEventListener('animationend', () => el.remove());
     setTimeout(() => el.remove(), 2500);
     this.pops = (this.pops ?? 0) + 1;
