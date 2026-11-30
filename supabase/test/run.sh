@@ -28,6 +28,9 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-14.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f multiplayer-14.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-14.sql
 psql -q -t -A -d "$DB" -c "select 'chat messages kept after re-run: ' || count(*) from public.game_chat"
+# The deploy tool runs 11B again after 14: players must still be able to mark events read.
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-11b.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -c "do \$\$ begin if not has_column_privilege('authenticated', 'public.game_players', 'read_events_to', 'UPDATE') then raise exception 'FAIL: 11B after 14 took away the read_events_to grant'; end if; raise notice 'ok   11B after 14: players can still mark events read'; end \$\$;"
 # Re-running the setup resets the owner list to the script's and keeps testers.
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-setup.sql
 psql -q -t -A -d "$DB" -c "select 'owners after re-run: ' || string_agg(email, ', ') from private.owner_emails" -c "select 'testers kept: ' || count(*) from public.beta_users"

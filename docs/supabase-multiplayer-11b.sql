@@ -213,6 +213,13 @@ create trigger a_game_commands_limits before insert on public.game_commands
 -- A player can't change their own computer-handover flag.
 revoke update on public.game_players from authenticated;
 grant update (last_seen) on public.game_players to authenticated;
+-- Step 14's read marker stays writable when this file runs again after
+-- docs/supabase-multiplayer-14.sql (tools/mp-deploy.mjs runs it in that order).
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'game_players' and column_name = 'read_events_to') then
+    grant update (read_events_to) on public.game_players to authenticated;
+  end if;
+end $$;
 -- Lobby settings a creator may set when creating a game.
 grant update (name, status, max_players, minutes_per_day, inactive_days, auto_start) on public.games to authenticated;
 

@@ -2571,6 +2571,8 @@ body.tutorial .style-toggle { display: none; }
 .away { z-index: 46; }
 .away-card { width: min(560px, 100%); }
 .away-card h2 { margin: 6px 0 12px; font-size: 22px; line-height: 1.2; }
+/* The wide-spaced kicker ("WHILE YOU WERE AWAY · 8 min") must fit a phone: tighter, and it may wrap. */
+.away-card .alert-kicker { letter-spacing: 0.16em; white-space: normal; overflow-wrap: anywhere; }
 .away-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 0 0 12px; }
 .away-stats div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(14, 22, 27, 0.7); }
 .away-stats dt { font-size: 12px; color: var(--text-dim); }
