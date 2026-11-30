@@ -238,8 +238,9 @@ try {
   check(after.tick > before.tick, `the schedule ticked it with nobody online: tick ${before.tick} → ${after.tick}, ${days.toFixed(2)} game days, last tick ${after.last_tick_ms} ms`);
   const runs = await sql(`select status, return_message, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'iron-meridian-tick') order by start_time desc limit 5`);
   console.log('     cron runs:', runs.map((r) => `${r.start_time} ${r.status}`).join(' | '));
-  const http = await sql(`select status_code, left(content::text, 180) as body, created from net._http_response order by created desc limit 8`);
-  const ours = http.filter((h) => (h.body ?? '').includes('"by":"schedule"'));
+  // Search the whole response: step 14's fields (name, events, alerts) push "by" past the first 180 characters.
+  const http = await sql(`select status_code, left(content::text, 180) as body, content::text like '%"by":"schedule"%' as scheduled, created from net._http_response order by created desc limit 8`);
+  const ours = http.filter((h) => h.scheduled);
   check(ours.length >= 1 && ours.every((h) => h.status_code === 200), `pg_net → tick function: ${ours.length} scheduled tick response(s), e.g. ${ours[0]?.body ?? '-'}`);
 
   // Ada comes back to the newer world.
