@@ -123,10 +123,17 @@ check(queued >= 1, `Bea's recruit queued in Paris (${queued})`);
 await A.click('#mp-bar [data-mp="menu"]');
 await B.click('#mp-bar [data-mp="menu"]');
 await A.waitForSelector('#lobby-screen:not([hidden])');
-// Let any tick still in flight finish first (the fake server has no tick lease; the real one has claim_tick).
-await A.waitForTimeout(4000);
+// Let any tick still in flight finish first (the fake server has no tick lease; the real one has
+// claim_tick): wait until the game clock has stood still for 3 s, not a fixed time.
+const gameTime = () => A.evaluate(() => JSON.parse(localStorage.getItem('mock-supabase')).games[0].game_time);
+for (let last = await gameTime(), still = 0, i = 0; still < 6 && i < 60; i++) {
+  await A.waitForTimeout(500);
+  const now = await gameTime();
+  still = now === last ? still + 1 : 0;
+  last = now;
+}
 const gameId = await A.evaluate(() => JSON.parse(localStorage.getItem('mock-supabase')).games[0].id);
-const t0 = await A.evaluate(() => JSON.parse(localStorage.getItem('mock-supabase')).games[0].game_time);
+const t0 = await gameTime();
 const server = await ctx.newPage();
 await server.goto(BASE + '?era=ww2');
 const ticks = [];

@@ -162,7 +162,7 @@ export class UI {
     for (const b of this.el.eraGrid.children) {
       b.classList.toggle('loading', b.dataset.era === eraId);
     }
-    this.el.mapStats.innerHTML = '<div class="loading-line">LOADING THEATRE DATA…</div>';
+    this.el.mapStats.innerHTML = '<div class="loading-line">LOADING THEATER DATA…</div>';
   }
 
   onMapLoaded() {

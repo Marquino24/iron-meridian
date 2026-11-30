@@ -87,7 +87,7 @@ Starting buildings: capitals have Barracks II, a Mine/Factory, a Farm and (if co
 
 **Command windows.** The command bar (bottom center; a bottom row on phones) opens three windows that float over the map (drag them by the title bar; on phones they're full-screen sheets, one at a time). The game keeps running underneath. Shortcuts: **A** Army, **P** Production, **B** Buildings, **Esc** closes the top one. Map panning by keyboard uses the arrow keys.
 - **Army:** totals per unit type, then every army and fleet with location, units by type, HP and status (idle, moving, in battle, embarked, occupying, retreating). Filter and sort; click a row to fly there and select it.
-- **Production:** every city with its recruit queue and construction (progress bars). Bulk recruit: pick a unit and a quantity per city, tick cities (Select all / All with Barracks), see the total cost, confirm. Bulk build works the same for buildings. Cities that can't do it are greyed out with the reason (needs Barracks III, not coastal, already building…).
+- **Production:** every city with its recruit queue and construction (progress bars). Bulk recruit: pick a unit and a quantity per city, tick cities (Select all / All with Barracks), see the total cost, confirm. Bulk build works the same for buildings. Cities that can't do it are grayed out with the reason (needs Barracks III, not coastal, already building…).
 - **Buildings:** cities as rows, buildings as columns, levels as pips. Tap a cell for the next level's effect, cost and time, then upgrade; tick rows to upgrade one building type in all of them.
 
 The city panel keeps quick single-city actions in **Recruit** and **Build** tabs.
@@ -285,6 +285,13 @@ The claude.ai preview and localhost run the game server in the browser, with sam
   `npm run test:tutorial` plays the whole tutorial in the browser by tapping
   wherever the coach points: desktop, iPhone and Android sizes in portrait and
   landscape, Chromium and WebKit, plus Skip, replay, tips and How to play.
+
+## Sound, game feel and the installable app (step 15)
+
+- **Sound:** every effect and each era's music loop is synthesized in the browser (Web Audio): no audio files. Settings → Sound has Master, Music and Effects sliders and Mute (**M** in a game). See `docs/AUDIO.md`.
+- **Game feel:** big battles shake the screen and flash, captured provinces flash, resources pop "+N", army markers ease in and out. Settings → Motion → Reduce motion (also on with the system's preference) turns the movement off.
+- **Installable app:** a manifest, icons and a service worker (`sw.js`): install from the menu card (Android, desktop) or Share → Add to Home Screen (iPhone/iPad), fast reloads, single-player offline, and "Update available — Reload" after a deploy. **After changing any app file, run `node tools/sw-version.mjs`** (`npm test` checks it). See `docs/APP.md`.
+- `node tools/perf.mjs` measures frame rate on Low/Medium/High at phone and desktop sizes.
 
 ## Phones, tablets and Safari
 

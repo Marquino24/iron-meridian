@@ -19,6 +19,7 @@ const fragment = process.argv.includes('--fragment');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
 const IMPORT_RE = /^import\s*\{([^}]*)\}\s*from\s*['"]\.\/([\w-]+)\.js['"];?\s*$/gm;
+const IMPORT_NS_RE = /^import\s*\*\s*as\s+([\w$]+)\s+from\s*['"]\.\/([\w-]+)\.js['"];?\s*$/gm;
 const EXPORT_RE = /^export\s+(?:async\s+)?(?:function\*?|class|const|let)\s+([\w$]+)/gm;
 
 const modules = new Map(); // name → { deps, code, exports }
@@ -31,6 +32,11 @@ function load(name) {
   src = src.replace(IMPORT_RE, (_, names, dep) => {
     deps.push(dep);
     return `const {${names}} = ${ident(dep)};`;
+  });
+  // import * as X from './y.js' → the whole module object.
+  src = src.replace(IMPORT_NS_RE, (_, name, dep) => {
+    deps.push(dep);
+    return `const ${name} = ${ident(dep)};`;
   });
   const exports = [...src.matchAll(EXPORT_RE)].map((m) => m[1]);
   src = src.replace(/^export\s+/gm, '');
@@ -58,7 +64,9 @@ const html = read('index.html');
 const title = html.match(/<title>[\s\S]*?<\/title>/)[0];
 const headLinks = [...html.matchAll(/^\s*<link [^>]*>\s*$/gm)]
   .map((m) => m[0].trim())
-  .filter((l) => !l.includes('styles.css'));
+  .filter((l) => !l.includes('styles.css'))
+  // The installable-app links (manifest, icons, iOS launch screens) point at files a single-file host doesn't have.
+  .filter((l) => !/rel="(manifest|apple-touch-icon|apple-touch-startup-image)"|href="assets\/icons\//.test(l));
 const body = html
   .match(/<body>([\s\S]*)<\/body>/)[1]
   .replace(/\s*<script type="module" src="js\/main\.js"><\/script>/, '')

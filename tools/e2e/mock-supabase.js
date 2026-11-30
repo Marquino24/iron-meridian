@@ -233,9 +233,22 @@
     return api;
   }
 
+  // No network (step 15 offline tests): localStorage 'mock-network-down' = '1'. Like the
+  // real client, a stored session still restores (unless 'mock-token-expired' = '1': then
+  // refreshing it fails), and every request fails with "Failed to fetch".
+  const down = () => localStorage.getItem('mock-network-down') === '1';
+  const NETWORK = { name: 'TypeError', message: 'TypeError: Failed to fetch' };
+  const offlineQuery = () => { const api = new Proxy({}, { get: (_, k) => (k === 'then' ? (res) => res({ data: null, error: NETWORK }) : () => api) }); return api; };
+
   window.__IM_SUPABASE_FACTORY__ = () => ({
     auth: {
-      async getSession() { return { data: { session: load().session }, error: null }; },
+      async getSession() {
+        const session = load().session;
+        // The real client keeps the session in localStorage (sb-<ref>-auth-token).
+        try { if (session) localStorage.setItem('sb-mock-auth-token', JSON.stringify(session)); } catch { /* */ }
+        if (down() && localStorage.getItem('mock-token-expired') === '1') return { data: { session: null }, error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch' } };
+        return { data: { session }, error: null };
+      },
       onAuthStateChange(cb) { authListeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },
       async signInWithOAuth({ provider, options }) {
         // Tests can switch a provider off (as if not set up in Supabase).
@@ -253,6 +266,7 @@
       async signOut() { const db = load(); db.session = null; save(db); for (const cb of authListeners) cb('SIGNED_OUT', null); return { error: null }; },
     },
     async rpc(name, args) {
+      if (down()) return { data: null, error: NETWORK };
       if (['game_roster', 'send_chat', 'mute_player', 'push_public_key', 'save_push'].includes(name)) {
         const S = await social();
         const db = mp(load());
@@ -276,7 +290,7 @@
       }
       return { data: name === 'is_owner' ? isOwner(load()) : null, error: null };
     },
-    from: query,
+    from: (t) => (down() ? offlineQuery() : query(t)),
     channel() {
       const ch = { handlers: [], mp: [] };
       ch.on = (_evt, opts, cb) => {

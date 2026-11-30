@@ -18,6 +18,37 @@ const PROVIDER_LABEL = Object.fromEntries([...PROVIDERS.map((p) => [p.id, p.labe
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const STATUS_TEXT = { pending: 'Pending', approved: 'Approved', denied: 'Denied' };
 
+// --- Offline (step 15) ---------------------------------------------------------------------
+// The installed app plays single-player offline. Each time the server lets a
+// player in, that's remembered on this device; with no network, a remembered
+// approval (30 days at most) lets the same account in again, single-player only.
+const ACCESS_PREFIX = 'im:access:';
+const OFFLINE_DAYS = 30;
+export const networkError = (err) => !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed|fetch failed|timed? ?out|retryable/i.test(`${err?.name ?? ''} ${err?.message ?? err ?? ''}`);
+function rememberAccess(user, owner) {
+  if (!user?.id) return;
+  try { localStorage.setItem(ACCESS_PREFIX + user.id, JSON.stringify({ at: Date.now(), owner: !!owner })); } catch { /* not remembered */ }
+}
+function rememberedAccess(id) {
+  try {
+    const r = JSON.parse(localStorage.getItem(ACCESS_PREFIX + id) || 'null');
+    return r && Date.now() - r.at < OFFLINE_DAYS * 864e5 ? r : null;
+  } catch { return null; }
+}
+/** The signed-in user Supabase stored on this device, when the session can't be restored online. */
+function storedUser() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!/^sb-.*-auth-token$/.test(k)) continue;
+      const v = JSON.parse(localStorage.getItem(k));
+      const u = v?.user ?? v?.currentSession?.user;
+      if (u?.id) return u;
+    }
+  } catch { /* none */ }
+  return null;
+}
+
 export class Launcher {
   /** @param {import('./auth.js').AuthService} auth */
   constructor(auth) {
@@ -60,14 +91,31 @@ export class Launcher {
     try {
       await this.auth.init();
     } catch (err) {
+      if (networkError(err) && this.tryOffline()) return;
       this.render('error', { text: `Sign-in service unavailable: ${err.message}` });
       return;
     }
     this.auth.onChange((event) => {
-      if (event === 'SIGNED_OUT') location.reload();
+      if (event === 'SIGNED_OUT' && !this.offline) location.reload();
     });
     if (this.auth.user) await this.checkAccess();
+    else if (!navigator.onLine && this.tryOffline()) return;
     else this.render('signin');
+  }
+
+  /** The player: the session's user, or (offline) the one remembered on this device. */
+  get user() { return this.auth.user ?? this.offlineUser ?? null; }
+
+  /** No network: let a remembered, approved account in for single-player. → true if it did. */
+  tryOffline() {
+    const user = this.auth.user ?? storedUser();
+    const rec = user && rememberedAccess(user.id);
+    if (!rec) return false;
+    this.offline = true;
+    this.offlineUser = user;
+    this.isOwner = rec.owner;
+    this.grant({ offline: true });
+    return true;
   }
 
   async checkAccess() {
@@ -84,6 +132,7 @@ export class Launcher {
       if (!row) row = await this.auth.requestAccess();
       this.onRow(row);
     } catch (err) {
+      if (networkError(err) && this.tryOffline()) return;
       // PGRST205/PGRST202: the table or function doesn't exist yet.
       const notSetUp = /PGRST20[25]|schema cache/i.test(`${err.code ?? ''} ${err.message}`);
       this.render('error', { text: notSetUp
@@ -115,16 +164,18 @@ export class Launcher {
     clearInterval(this.pollTimer);
   }
 
-  grant() {
+  grant({ offline = false } = {}) {
     this.stopWatching();
     this.hide();
+    if (!offline) rememberAccess(this.auth.user, this.isOwner);
     const signOutItem = document.querySelector('[data-menu="signout"]');
     if (signOutItem) signOutItem.hidden = false;
     const account = $('#account');
     if (account) {
       account.hidden = false;
-      $('#account-name').textContent = this.auth.displayName;
-      $('#account-provider').innerHTML = brandIcon(this.auth.provider, 14);
+      const m = this.user?.user_metadata ?? {};
+      $('#account-name').textContent = offline ? `${m.full_name || m.name || this.user?.email?.split('@')[0] || 'Commander'} (offline)` : this.auth.displayName;
+      $('#account-provider').innerHTML = brandIcon(offline ? (this.user?.app_metadata?.provider ?? 'email') : this.auth.provider, 14);
     }
     this.resolveAccess?.({ owner: this.isOwner });
     this.resolveAccess = null;

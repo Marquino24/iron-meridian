@@ -33,7 +33,7 @@ export function vivid(hex) {
   if (!/^#[0-9a-f]{6}$/i.test(hex ?? '')) return hex;
   if (!cache.has(hex)) {
     const [h, s, l] = toHsl(hex);
-    // Greys stay gray-ish; everything else gets a strong, clean saturation.
+    // Grays stay gray-ish; everything else gets a strong, clean saturation.
     const s2 = s < 0.08 ? s : Math.min(0.78, 0.44 + s * 0.7);
     const l2 = Math.max(0.42, Math.min(0.58, 0.48 + (l - 0.5) * 0.6));
     cache.set(hex, toHex(h, s2, l2));

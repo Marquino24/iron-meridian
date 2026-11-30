@@ -5,7 +5,7 @@
  * keeps the disabled "Multiplayer · Coming soon" menu item.
  *   list    open games (name, era, speed, seats taken), Create game, Refresh
  *   create  name, era, map seed (Fictional World), speed, player limit
- *   game    the game's facts, your seat, a nation picker (taken ones greyed
+ *   game    the game's facts, your seat, a nation picker (taken ones grayed
  *           out), Join / Leave
  * Playing a game needs the game authority (a later step), so a seat is all
  * there is for now; the screen says so.

@@ -183,7 +183,7 @@ const TREES = {
     T('w1_occupation', 'eco', 3, ['w1_mobilisation'], [IN(40), P('food', 15)], 'Occupation Authorities', 'hold'),
     T('w1_openhearth', 'eco', 3, ['w1_refining'], [P('steel', 15)], 'Open-Hearth Steel'),
 
-    T('w1_lorries', 'inf', 1, [], [MV(10)], 'Motor Lorries'),
+    T('w1_lorries', 'inf', 1, [], [MV(10)], 'Motor Trucks'),
     T('w1_railways', 'inf', 1, [], [B('roads')], 'Railways'),
     T('w1_docks', 'inf', 1, [], [B('port')], 'Dry Docks'),
     T('w1_prefab', 'inf', 2, ['w1_railways'], [BT(20)], 'Prefabrication'),

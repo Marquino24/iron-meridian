@@ -115,6 +115,7 @@ export class Camera {
   /** Animate to a world point and zoom. */
   flyTo(x, y, zoom = this.zoom, duration = 0.9) {
     this.velX = this.velY = 0;
+    duration *= this.motionScale ?? 1; // shorter with "reduce motion" (feel.js)
     this.flight = {
       from: { x: this.x, y: this.y, z: this.zoom },
       to: { x, y, z: clamp(zoom, this.minZoom, this.maxZoom) },
@@ -296,7 +297,7 @@ export class InputController {
     }
   }
 
-  onPointerUp(e, cancelled = false) {
+  onPointerUp(e, canceled = false) {
     if (!this.pointers.has(e.pointerId)) return;
     const p = this.local(e);
     this.pointers.delete(e.pointerId);
@@ -310,7 +311,7 @@ export class InputController {
       // Lifting the mouse (or either finger) applies the box.
       const box = this.box;
       this.box = null;
-      if (!cancelled) this.handlers.onBox(box);
+      if (!canceled) this.handlers.onBox(box);
       this.handlers.onBoxChange?.(null);
       if (this.drag) this.drag.pinched = true; // the other finger's release is not a tap
       if (!this.pointers.size) { this.drag = null; this.pinch = null; this.canvas.classList.remove('dragging'); }
@@ -322,7 +323,7 @@ export class InputController {
       this.pinch = null;
     } else if (this.pointers.size === 0) {
       const d = this.drag;
-      if (d && !cancelled) {
+      if (d && !canceled) {
         if (!d.pinched && d.moved < 6) {
           this.handlers.onClick?.(p.x, p.y);
         } else if (performance.now() - d.lastT < 80) {

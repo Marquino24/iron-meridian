@@ -61,6 +61,9 @@ import { restore } from './save.js';
 import { Onboarding } from './onboarding.js';
 import { Tips } from './tips.js';
 import { Tutorial, SCENARIO, setupScenario } from './tutorial.js';
+import { GameAudio } from './audio.js';
+import { Feel } from './feel.js';
+import { registerApp, installHint } from './pwa.js';
 
 const canvas = document.getElementById('map-canvas');
 const state = new GameState();
@@ -809,6 +812,74 @@ state.events.on('select:army', (id) => {
   });
 });
 state.events.on('phase', (phase) => document.body.classList.toggle('in-game', phase === 'playing'));
+
+// --- Installable app (step 15): service worker, update prompt, install hint ---
+const updateBanner = document.getElementById('update-banner');
+let applyUpdate = null;
+registerApp({
+  onUpdate(apply) {
+    applyUpdate = apply;
+    const inGame = state.phase === 'playing' && screens.gameInProgress && !state.multiplayer;
+    updateBanner.querySelector('[data-update-note]').textContent = inGame ? 'Your game is saved to the autosave first.' : 'A new version of Iron Meridian is ready.';
+    updateBanner.hidden = false;
+  },
+});
+updateBanner.addEventListener('click', async (e) => {
+  const a = e.target.closest('[data-update]')?.dataset.update;
+  if (a === 'later') updateBanner.hidden = true;
+  if (a === 'reload' && applyUpdate) {
+    e.target.disabled = true;
+    // A single-player game in progress goes to the autosave; Continue picks it up after the reload.
+    if (state.phase === 'playing' && screens.gameInProgress && !state.multiplayer) await saveUI.quickSave().catch(() => {});
+    applyUpdate();
+  }
+});
+const install = installHint(document.getElementById('install-hint'), { notice: (t) => notice(t) });
+window.addEventListener('offline', () => notice('You\'re offline. Single-player keeps working.'));
+window.addEventListener('online', () => notice('Back online.'));
+
+// --- Game feel (step 15): battle shake and flash, capture flashes, reduce motion ---
+const feel = new Feel({ settings, state, sim, camera, renderer, canvas });
+
+// --- Sound (step 15): effects for the player's own events, music while playing ---
+const audio = new GameAudio(settings);
+state.events.on('map:loaded', (m) => audio.setEra(m.era?.id ?? 'fictional'));
+if (state.map) audio.setEra(state.map.era?.id ?? 'fictional');
+state.events.on('phase', (phase) => audio.setMusic(phase === 'playing'));
+const SOUND_OF_FEED = {
+  building: () => 'build', unit: () => 'recruit', research: () => 'research', battle: () => 'battleStart',
+  'battle-end': (e) => (e.tone === 'good' ? 'battleWon' : e.tone === 'bad' ? 'battleLost' : null),
+  capture: (e) => (e.tone === 'good' ? 'capture' : 'captureLost'),
+  capital: (e) => (e.tone === 'good' ? 'capture' : 'captureLost'),
+  war: (e) => (e.involvesPlayer !== false ? 'war' : null),
+  peace: (e) => (e.involvesPlayer !== false && e.tone === 'good' ? 'peace' : null),
+};
+state.events.on('feed', (e) => {
+  if (state.phase !== 'playing') return;
+  const name = SOUND_OF_FEED[e.kind]?.(e);
+  if (name) audio.play(name);
+});
+state.events.on('order', ({ cmd, result }) => {
+  if (!result?.ok) return;
+  if (cmd.kind === 'unit.recruit') audio.play('recruit');
+  else if (/^army\.(move|attack|split|merge)|^fleet\./.test(cmd.kind)) audio.play('move');
+});
+const toMe = (e) => e?.to === state.playerNationId;
+state.events.on('diplomacy:proposal', (e) => { if (toMe(e)) audio.play('proposal'); });
+state.events.on('peace:offer', (e) => { if (toMe(e)) audio.play('proposal'); });
+state.events.on('mp:offer', () => audio.play('proposal'));
+state.events.on('chat:message', () => audio.play('chat'));
+// A soft click for buttons and choices (not the map).
+document.addEventListener('click', (e) => {
+  if (e.target.closest('button:not([disabled]), [role="button"], .seg label, [data-era], .nation-row')) audio.play('click');
+}, true);
+// M mutes and unmutes in a game.
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && state.phase === 'playing' && !e.target.closest?.('input, textarea, select, [contenteditable]')) {
+    settings.set('muted', !settings.values.muted);
+    notice(settings.values.muted ? 'Sound off (M to turn it back on)' : 'Sound on');
+  }
+});
 state.events.on('map:loaded', (map) => {
   setIconEra(map.era?.id);
   preloadFlags(map.era?.id);
@@ -822,7 +893,9 @@ state.events.on('map:loaded', (map) => {
 screens.show(null);
 launcher = new Launcher(authEnabled() ? new AuthService() : new DemoAuthService());
 launcher.run().then(() => {
-  onboarding.setUser(launcher.auth.user?.id);
+  onboarding.setUser(launcher.user?.id);
+  settings.setUser(launcher.user?.id);
+  if (launcher.offline) notice('Offline: single-player works; multiplayer needs a connection.');
   setupMultiplayer();
   screens.show('menu');
   menuCamera();
@@ -892,8 +965,17 @@ function setupMultiplayer() {
   });
   showPush();
   const item = document.querySelector('[data-menu="multi"]');
-  item.disabled = false;
-  item.innerHTML = '<span>Multiplayer · Beta</span><small>Persistent games with friends</small>';
+  // Offline (step 15): single-player only until there's a connection again.
+  const sync = () => {
+    const off = launcher.offline || !navigator.onLine;
+    item.disabled = off;
+    item.innerHTML = off
+      ? `<span>Multiplayer · Beta</span><small>Offline: ${launcher.offline ? 'reload once you\'re connected' : 'needs a connection'}</small>`
+      : '<span>Multiplayer · Beta</span><small>Persistent games with friends</small>';
+  };
+  sync();
+  window.addEventListener('online', sync);
+  window.addEventListener('offline', sync);
 }
 
 // --- Main loop ---
@@ -933,4 +1015,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.ironMeridian = { get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };
+window.ironMeridian = { audio, feel, install, get launcher() { return launcher; }, get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };

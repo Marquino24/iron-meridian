@@ -145,7 +145,12 @@ export class MultiplayerClient {
   async onChange(what, row) {
     if (!this.game) return;
     if (what === 'commands') { await this.refreshOrders(); return; }
-    if (what === 'chat') { await this.chat?.onMessage(row); this.render(); return; }
+    if (what === 'chat') {
+      await this.chat?.onMessage(row);
+      if (row && row.nation_id !== this.nation) this.state.events.emit('chat:message', row);
+      this.render();
+      return;
+    }
     await this.refresh();
     // The demo and the browser tests' fake Realtime send one nudge for everything.
     if (!row) await this.chat?.fetch();

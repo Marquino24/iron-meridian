@@ -6,9 +6,22 @@
   <title>Iron Meridian</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0d1117">
-  <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+  <meta name="color-scheme" content="dark">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Iron Meridian">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="assets/icons/splash-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="assets/icons/splash-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/icons/splash-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/icons/splash-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/icons/splash-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/icons/splash-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="assets/icons/splash-1620x2160.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="assets/icons/splash-1668x2388.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="assets/icons/splash-2048x2732.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=IM+Fell+English:ital@0;1&family=Rajdhani:wght@500;600;700&family=Russo+One&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -16,6 +29,12 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- A new version of the app is ready (js/pwa.js). -->
+  <div id="update-banner" class="update-banner" role="status" hidden>
+    <span class="update-text"><b>Update available</b> <small data-update-note></small></span>
+    <button type="button" class="btn small primary" data-update="reload">Reload</button>
+    <button type="button" class="link-btn" data-update="later">Later</button>
+  </div>
   <!-- World map. Everything else is a DOM overlay. -->
   <canvas id="map-canvas" aria-label="Strategic map"></canvas>
   <div class="screen-fx" aria-hidden="true"></div>
@@ -103,6 +122,12 @@
         <button type="button" class="menu-item admin-item" data-open-admin hidden><span>Admin</span><small>Beta testers</small></button>
         <button type="button" class="menu-item quiet" data-menu="signout" hidden><span>Sign out</span></button>
       </nav>
+      <div id="install-hint" class="install-hint" hidden>
+        <span class="install-ico" aria-hidden="true"><svg viewBox="0 0 64 64" width="36" height="36"><rect width="64" height="64" rx="12" fill="#0d1117"/><path d="M32 9l23 23-23 23L9 32z" fill="#ffb547"/><path d="M32 19l13 13-13 13-13-13z" fill="#ab7c36"/><rect x="9" y="31" width="46" height="2" rx="1" fill="#85622e"/></svg></span>
+        <p data-install-text></p>
+        <button type="button" class="btn small primary" data-install="go" hidden>Install</button>
+        <button type="button" class="install-close" data-install="close" aria-label="Hide this">×</button>
+      </div>
       <div id="account" class="account" hidden>
         <span id="account-provider" class="account-provider"></span>
         <span>Signed in as <b id="account-name"></b></span>
@@ -233,13 +258,30 @@
             <output id="ui-scale-out" for="set-ui-scale"></output>
           </div>
         </fieldset>
-        <fieldset>
-          <legend>Sound volume</legend>
+        <fieldset id="sound-setting">
+          <legend>Sound</legend>
+          <label class="check-row"><input type="checkbox" name="muted" id="set-muted"> Mute all sound <small>(M key in a game)</small></label>
+          <label class="range-label" for="set-volume">Master</label>
           <div class="range-row">
             <input type="range" id="set-volume" name="volume" min="0" max="100" step="5">
             <output id="volume-out" for="set-volume"></output>
           </div>
-          <p class="setting-note">There's no sound yet; this setting is saved for when there is.</p>
+          <label class="range-label" for="set-music">Music</label>
+          <div class="range-row">
+            <input type="range" id="set-music" name="musicVolume" min="0" max="100" step="5">
+            <output id="music-out" for="set-music"></output>
+          </div>
+          <label class="range-label" for="set-sfx">Effects</label>
+          <div class="range-row">
+            <input type="range" id="set-sfx" name="sfxVolume" min="0" max="100" step="5">
+            <output id="sfx-out" for="set-sfx"></output>
+          </div>
+          <p class="setting-note">Each era has its own sounds and an ambient music loop. Sound starts after your first tap or key press. Saved for your account on this device.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Motion</legend>
+          <label class="check-row"><input type="checkbox" name="reduceMotion" id="set-reduce-motion"> Reduce motion <small>(no screen shake or flashes, shorter animations)</small></label>
+          <p class="setting-note" id="motion-note"></p>
         </fieldset>
         <fieldset>
           <legend>Help</legend>
