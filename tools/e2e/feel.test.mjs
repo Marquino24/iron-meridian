@@ -131,6 +131,8 @@ const rp = await IM((s) => { const { sim, state, renderer } = window.ironMeridia
 check(rp, 'reduce motion: the capture flash still shows, as a short fade without the spreading ring');
 await IM(() => window.ironMeridian.settings.set('reduceMotion', false));
 await page.emulateMedia({ reducedMotion: 'reduce' });
+// The page hears about the change through a media-query event, a moment later.
+await page.waitForFunction(() => document.body.classList.contains('reduce-motion'), null, { timeout: 3000 }).catch(() => {});
 const os = await IM(() => ({ s: window.ironMeridian.settings.reduceMotion, cls: document.body.classList.contains('reduce-motion') }));
 check(os.s && os.cls, 'the system\'s "reduce motion" preference applies without the setting');
 await page.emulateMedia({ reducedMotion: 'no-preference' });
