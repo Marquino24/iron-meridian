@@ -51,8 +51,12 @@ export class LobbyUI {
   async refresh() {
     this.busy = true;
     this.render();
-    try { this.games = await this.lobby.list(); this.message = ''; } catch (err) { this.games = []; this.message = err.message; }
+    let message = '';
+    try { this.games = await this.lobby.list(); } catch (err) { this.games = []; message = err.message; }
     this.busy = false;
+    // The player may have moved on (Create game, a game page) while the list loaded: don't redraw that form over what they typed.
+    if (this.view !== 'list') return;
+    this.message = message;
     this.render();
   }
 
