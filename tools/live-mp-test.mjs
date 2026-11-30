@@ -159,10 +159,13 @@ try {
     commands.issue('army.move', { army: a.id, to: to.id });
     return { army: a.id, to: to.id };
   });
-  await B.evaluate((m) => {
-    const { state, commands } = window.ironMeridian;
+  await B.evaluate(async (m) => {
+    const { state, commands, mpClient } = window.ironMeridian;
     commands.issue('unit.recruit', { province: state.playerNation.capitalId, type: 'infantry' });
-    commands.issue('army.move', m); // someone else's army: must be rejected
+    commands.issue('army.move', m); // someone else's army: her client refuses it at once
+    // A modified client could send it anyway: straight to the server, which must reject it.
+    await mpClient.net.send(mpClient.game.id, mpClient.nation, 'army.move', m);
+    await mpClient.askTick();
   }, move);
   const settled = (p) => p.waitForFunction(() => window.ironMeridian.mpClient.orders.length && window.ironMeridian.mpClient.orders.every((o) => o.status === 'applied' || o.status === 'rejected'), null, { timeout: 120000 });
   await Promise.all([settled(A), settled(B)]);
@@ -170,8 +173,14 @@ try {
   const la = await list(A), lb = await list(B);
   check(la.some((s) => /applied/.test(s)), `Ada's orders: ${la.join('; ')}`);
   check(lb.some((s) => /Recruit.*applied/.test(s)) && lb.some((s) => /rejected \(Not your army\.\)/.test(s)), `Bea's orders: ${lb.join('; ')}`);
-  const cmds = await sql(`select kind, status, result, tick from public.game_commands where game_id = ${lit(gameId)} order by id`);
-  check(cmds.length === 3, `in the database: ${cmds.map((c) => `${c.kind} ${c.status}${c.result ? ` (${c.result})` : ''} @tick ${c.tick}`).join('; ')}`);
+  let cmds = [];
+  for (let i = 0; i < 30; i++) {
+    cmds = await sql(`select kind, status, result, tick from public.game_commands where game_id = ${lit(gameId)} order by id`);
+    if (cmds.length >= 3 && cmds.every((c) => c.status !== 'pending')) break;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  const fmt = cmds.map((c) => `${c.kind} ${c.status}${c.result ? ` (${c.result})` : ''} @tick ${c.tick}`).join('; ');
+  check(cmds.length === 3 && cmds.some((c) => c.kind === 'army.move' && c.status === 'rejected' && /Not your army/.test(c.result ?? '')), `in the database (Bea's move sent past her client, rejected by the server): ${fmt}`);
 
   // --- Step 14: chat ---
   const DE = await A.evaluate(() => window.ironMeridian.state.playerNationId);
