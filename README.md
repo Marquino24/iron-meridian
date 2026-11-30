@@ -286,6 +286,13 @@ The claude.ai preview and localhost run the game server in the browser, with sam
   wherever the coach points: desktop, iPhone and Android sizes in portrait and
   landscape, Chromium and WebKit, plus Skip, replay, tips and How to play.
 
+## Sound, game feel and the installable app (step 15)
+
+- **Sound:** every effect and each era's music loop is synthesized in the browser (Web Audio): no audio files. Settings → Sound has Master, Music and Effects sliders and Mute (**M** in a game). See `docs/AUDIO.md`.
+- **Game feel:** big battles shake the screen and flash, captured provinces flash, resources pop "+N", army markers ease in and out. Settings → Motion → Reduce motion (also on with the system's preference) turns the movement off.
+- **Installable app:** a manifest, icons and a service worker (`sw.js`): install from the menu card (Android, desktop) or Share → Add to Home Screen (iPhone/iPad), fast reloads, single-player offline, and "Update available — Reload" after a deploy. **After changing any app file, run `node tools/sw-version.mjs`** (`npm test` checks it). See `docs/APP.md`.
+- `node tools/perf.mjs` measures frame rate on Low/Medium/High at phone and desktop sizes.
+
 ## Phones, tablets and Safari
 
 - **Safe areas:** the page uses `viewport-fit=cover`, and the top bar, status bar, resource strip, command bar and side panels keep their content out of the notch / Dynamic Island, the home bar and (in landscape) the side notches.

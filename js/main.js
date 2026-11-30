@@ -63,6 +63,7 @@ import { Tips } from './tips.js';
 import { Tutorial, SCENARIO, setupScenario } from './tutorial.js';
 import { GameAudio } from './audio.js';
 import { Feel } from './feel.js';
+import { registerApp, installHint } from './pwa.js';
 
 const canvas = document.getElementById('map-canvas');
 const state = new GameState();
@@ -812,6 +813,31 @@ state.events.on('select:army', (id) => {
 });
 state.events.on('phase', (phase) => document.body.classList.toggle('in-game', phase === 'playing'));
 
+// --- Installable app (step 15): service worker, update prompt, install hint ---
+const updateBanner = document.getElementById('update-banner');
+let applyUpdate = null;
+registerApp({
+  onUpdate(apply) {
+    applyUpdate = apply;
+    const inGame = state.phase === 'playing' && screens.gameInProgress && !state.multiplayer;
+    updateBanner.querySelector('[data-update-note]').textContent = inGame ? 'Your game is saved to the autosave first.' : 'A new version of Iron Meridian is ready.';
+    updateBanner.hidden = false;
+  },
+});
+updateBanner.addEventListener('click', async (e) => {
+  const a = e.target.closest('[data-update]')?.dataset.update;
+  if (a === 'later') updateBanner.hidden = true;
+  if (a === 'reload' && applyUpdate) {
+    e.target.disabled = true;
+    // A single-player game in progress goes to the autosave; Continue picks it up after the reload.
+    if (state.phase === 'playing' && screens.gameInProgress && !state.multiplayer) await saveUI.quickSave().catch(() => {});
+    applyUpdate();
+  }
+});
+const install = installHint(document.getElementById('install-hint'), { notice: (t) => notice(t) });
+window.addEventListener('offline', () => notice('You\'re offline. Single-player keeps working.'));
+window.addEventListener('online', () => notice('Back online.'));
+
 // --- Game feel (step 15): battle shake and flash, capture flashes, reduce motion ---
 const feel = new Feel({ settings, state, sim, camera, renderer, canvas });
 
@@ -867,8 +893,9 @@ state.events.on('map:loaded', (map) => {
 screens.show(null);
 launcher = new Launcher(authEnabled() ? new AuthService() : new DemoAuthService());
 launcher.run().then(() => {
-  onboarding.setUser(launcher.auth.user?.id);
-  settings.setUser(launcher.auth.user?.id);
+  onboarding.setUser(launcher.user?.id);
+  settings.setUser(launcher.user?.id);
+  if (launcher.offline) notice('Offline: single-player works; multiplayer needs a connection.');
   setupMultiplayer();
   screens.show('menu');
   menuCamera();
@@ -938,8 +965,17 @@ function setupMultiplayer() {
   });
   showPush();
   const item = document.querySelector('[data-menu="multi"]');
-  item.disabled = false;
-  item.innerHTML = '<span>Multiplayer · Beta</span><small>Persistent games with friends</small>';
+  // Offline (step 15): single-player only until there's a connection again.
+  const sync = () => {
+    const off = launcher.offline || !navigator.onLine;
+    item.disabled = off;
+    item.innerHTML = off
+      ? `<span>Multiplayer · Beta</span><small>Offline: ${launcher.offline ? 'reload once you\'re connected' : 'needs a connection'}</small>`
+      : '<span>Multiplayer · Beta</span><small>Persistent games with friends</small>';
+  };
+  sync();
+  window.addEventListener('online', sync);
+  window.addEventListener('offline', sync);
 }
 
 // --- Main loop ---
@@ -979,4 +1015,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.ironMeridian = { audio, feel, get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };
+window.ironMeridian = { audio, feel, install, get launcher() { return launcher; }, get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };

@@ -58,7 +58,9 @@ const html = read('index.html');
 const title = html.match(/<title>[\s\S]*?<\/title>/)[0];
 const headLinks = [...html.matchAll(/^\s*<link [^>]*>\s*$/gm)]
   .map((m) => m[0].trim())
-  .filter((l) => !l.includes('styles.css'));
+  .filter((l) => !l.includes('styles.css'))
+  // The installable-app links (manifest, icons, iOS launch screens) point at files a single-file host doesn't have.
+  .filter((l) => !/rel="(manifest|apple-touch-icon|apple-touch-startup-image)"|href="assets\/icons\//.test(l));
 const body = html
   .match(/<body>([\s\S]*)<\/body>/)[1]
   .replace(/\s*<script type="module" src="js\/main\.js"><\/script>/, '')
