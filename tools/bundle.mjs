@@ -19,6 +19,7 @@ const fragment = process.argv.includes('--fragment');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
 const IMPORT_RE = /^import\s*\{([^}]*)\}\s*from\s*['"]\.\/([\w-]+)\.js['"];?\s*$/gm;
+const IMPORT_NS_RE = /^import\s*\*\s*as\s+([\w$]+)\s+from\s*['"]\.\/([\w-]+)\.js['"];?\s*$/gm;
 const EXPORT_RE = /^export\s+(?:async\s+)?(?:function\*?|class|const|let)\s+([\w$]+)/gm;
 
 const modules = new Map(); // name → { deps, code, exports }
@@ -31,6 +32,11 @@ function load(name) {
   src = src.replace(IMPORT_RE, (_, names, dep) => {
     deps.push(dep);
     return `const {${names}} = ${ident(dep)};`;
+  });
+  // import * as X from './y.js' → the whole module object.
+  src = src.replace(IMPORT_NS_RE, (_, name, dep) => {
+    deps.push(dep);
+    return `const ${name} = ${ident(dep)};`;
   });
   const exports = [...src.matchAll(EXPORT_RE)].map((m) => m[1]);
   src = src.replace(/^export\s+/gm, '');

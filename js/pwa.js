@@ -95,6 +95,7 @@ export function installHint(el, { notice } = {}) {
       btn.hidden = true;
     }
   };
+  if (framed() || window.__IM_PREVIEW__) return state; // the claude.ai preview: there's nothing to install
   if (standalone()) show('installed');
   else if (isIOS() && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)) show('ios');
   window.addEventListener('beforeinstallprompt', (e) => {
