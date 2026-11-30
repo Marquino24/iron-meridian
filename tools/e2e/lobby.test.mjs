@@ -98,6 +98,24 @@ const multi = (page) => page.locator('[data-menu="multi"]');
   await ctx.close();
 }
 
+// 1b. A slow network: Create game pressed before the game list has arrived.
+{
+  const { ctx, page } = await newPage(`window.__mockListDelayMs = 2500;\n${mock}`);
+  await signIn(page, 'owner@example.com', 'The Owner');
+  await page.waitForSelector('#main-menu:not([hidden])');
+  await multi(page).click();
+  await page.click('[data-lobby="create"]');
+  await page.fill('.lobby-form [name="name"]', 'Typed before the list');
+  await page.fill('.lobby-form [name="players"]', '4');
+  await page.waitForTimeout(3500); // the list arrives meanwhile
+  check(await page.inputValue('.lobby-form [name="name"]') === 'Typed before the list', 'the late game list doesn\'t wipe the create form');
+  check(!(await page.locator('.lobby-form [type="submit"]').isDisabled()), 'and Create game is still enabled');
+  await page.click('.lobby-form [type="submit"]');
+  await page.waitForSelector('.lobby-nations .lobby-nation');
+  check(/Typed before the list/.test(await page.textContent('.lobby-game-head')) && /0\/4 players/.test(await page.textContent('.lobby-game-head')), 'the game is created with what was typed');
+  await ctx.close();
+}
+
 // 2. An approved tester (not an owner): Multiplayer · Beta too (MULTIPLAYER_PREVIEW = 'everyone').
 {
   const { ctx, page } = await newPage(mock);

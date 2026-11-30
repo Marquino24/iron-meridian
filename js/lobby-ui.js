@@ -49,11 +49,12 @@ export class LobbyUI {
   }
 
   async refresh() {
-    this.busy = true;
+    // Its own flag, not busy: the create form disables its button while busy.
+    this.loading = true;
     this.render();
     let message = '';
     try { this.games = await this.lobby.list(); } catch (err) { this.games = []; message = err.message; }
-    this.busy = false;
+    this.loading = false;
     // The player may have moved on (Create game, a game page) while the list loaded: don't redraw that form over what they typed.
     if (this.view !== 'list') return;
     this.message = message;
@@ -72,10 +73,10 @@ export class LobbyUI {
     this.el.innerHTML = `
       <div class="lobby-tools">
         <button type="button" class="btn primary small" data-lobby="create">Create game</button>
-        <button type="button" class="btn ghost small" data-lobby="refresh" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Loading…' : 'Refresh'}</button>
+        <button type="button" class="btn ghost small" data-lobby="refresh" ${this.loading ? 'disabled' : ''}>${this.loading ? 'Loading…' : 'Refresh'}</button>
       </div>
       ${this.message ? `<p class="lobby-msg bad" role="alert">${esc(this.message)}</p>` : ''}
-      ${this.games.length ? `<ul class="lobby-list" aria-label="Open games">${rows}</ul>` : this.busy ? '' : '<p class="hint">No open games yet. Create one.</p>'}
+      ${this.games.length ? `<ul class="lobby-list" aria-label="Open games">${rows}</ul>` : this.loading ? '' : '<p class="hint">No open games yet. Create one.</p>'}
       <p class="lobby-note">Beta: expect rough edges, and games may be reset while multiplayer is tested. Games run on the server around the clock, also while everyone is offline; computer nations fill every seat without a player.${this.lobby.demo ? ' Demo: this browser plays the server, and only while the page is open.' : ''}</p>`;
   }
 

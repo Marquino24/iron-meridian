@@ -269,6 +269,8 @@
         } catch (e) { return { data: null, error: { message: e.message } }; }
       }
       if (name === 'open_games' || name === 'taken_nations') {
+        // A slow network: the game list arrives late.
+        if (name === 'open_games' && window.__mockListDelayMs) await new Promise((r) => setTimeout(r, window.__mockListDelayMs));
         if (window.__mockNoMultiplayer) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.open_games without parameters in the schema cache' } };
         return { data: lobbyRpc(name, args), error: null };
       }
