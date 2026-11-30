@@ -926,6 +926,11 @@ body.in-game .admin-fab { display: none !important; }
 .range-row { display: flex; align-items: center; gap: 12px; }
 .range-row input { flex: 1; accent-color: var(--accent); }
 .range-row output { font-family: var(--font-mono); font-size: 13px; color: var(--cyan); min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.range-row input:disabled { opacity: 0.45; }
+.range-label { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: -4px; }
+.check-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 32px; }
+.check-row input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.check-row small { color: var(--text-dim); font-weight: 400; }
 #settings-reset { align-self: flex-start; }
 
 /* In-game map style toggle */

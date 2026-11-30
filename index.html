@@ -233,13 +233,30 @@
             <output id="ui-scale-out" for="set-ui-scale"></output>
           </div>
         </fieldset>
-        <fieldset>
-          <legend>Sound volume</legend>
+        <fieldset id="sound-setting">
+          <legend>Sound</legend>
+          <label class="check-row"><input type="checkbox" name="muted" id="set-muted"> Mute all sound <small>(M key in a game)</small></label>
+          <label class="range-label" for="set-volume">Master</label>
           <div class="range-row">
             <input type="range" id="set-volume" name="volume" min="0" max="100" step="5">
             <output id="volume-out" for="set-volume"></output>
           </div>
-          <p class="setting-note">There's no sound yet; this setting is saved for when there is.</p>
+          <label class="range-label" for="set-music">Music</label>
+          <div class="range-row">
+            <input type="range" id="set-music" name="musicVolume" min="0" max="100" step="5">
+            <output id="music-out" for="set-music"></output>
+          </div>
+          <label class="range-label" for="set-sfx">Effects</label>
+          <div class="range-row">
+            <input type="range" id="set-sfx" name="sfxVolume" min="0" max="100" step="5">
+            <output id="sfx-out" for="set-sfx"></output>
+          </div>
+          <p class="setting-note">Each era has its own sounds and an ambient music loop. Sound starts after your first tap or key press. Saved for your account on this device.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Motion</legend>
+          <label class="check-row"><input type="checkbox" name="reduceMotion" id="set-reduce-motion"> Reduce motion <small>(no screen shake or flashes, shorter animations)</small></label>
+          <p class="setting-note" id="motion-note"></p>
         </fieldset>
         <fieldset>
           <legend>Help</legend>

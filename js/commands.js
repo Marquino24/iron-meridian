@@ -322,8 +322,10 @@ export class Commands {
     const cmd = { kind, nation: this.state.playerNationId, payload };
     // Multiplayer (mp-client.js): the order goes to the game server; the result
     // may be { ok: true, pending: true } until the server has applied it.
-    if (this.state.multiplayer && this.transport) return this.transport(cmd);
-    return this.apply(cmd);
+    const out = this.state.multiplayer && this.transport ? this.transport(cmd) : this.apply(cmd);
+    // The player's own orders (sounds, step 15); the AI and the server don't come through here.
+    this.state.events.emit('order', { cmd, result: out });
+    return out;
   }
 
   /** Apply a record here only (multiplayer prediction of an order also sent to the server). */

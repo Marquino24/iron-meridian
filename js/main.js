@@ -61,6 +61,7 @@ import { restore } from './save.js';
 import { Onboarding } from './onboarding.js';
 import { Tips } from './tips.js';
 import { Tutorial, SCENARIO, setupScenario } from './tutorial.js';
+import { GameAudio } from './audio.js';
 
 const canvas = document.getElementById('map-canvas');
 const state = new GameState();
@@ -809,6 +810,46 @@ state.events.on('select:army', (id) => {
   });
 });
 state.events.on('phase', (phase) => document.body.classList.toggle('in-game', phase === 'playing'));
+
+// --- Sound (step 15): effects for the player's own events, music while playing ---
+const audio = new GameAudio(settings);
+state.events.on('map:loaded', (m) => audio.setEra(m.era?.id ?? 'fictional'));
+if (state.map) audio.setEra(state.map.era?.id ?? 'fictional');
+state.events.on('phase', (phase) => audio.setMusic(phase === 'playing'));
+const SOUND_OF_FEED = {
+  building: () => 'build', unit: () => 'recruit', research: () => 'research', battle: () => 'battleStart',
+  'battle-end': (e) => (e.tone === 'good' ? 'battleWon' : e.tone === 'bad' ? 'battleLost' : null),
+  capture: (e) => (e.tone === 'good' ? 'capture' : 'captureLost'),
+  capital: (e) => (e.tone === 'good' ? 'capture' : 'captureLost'),
+  war: (e) => (e.involvesPlayer !== false ? 'war' : null),
+  peace: (e) => (e.involvesPlayer !== false && e.tone === 'good' ? 'peace' : null),
+};
+state.events.on('feed', (e) => {
+  if (state.phase !== 'playing') return;
+  const name = SOUND_OF_FEED[e.kind]?.(e);
+  if (name) audio.play(name);
+});
+state.events.on('order', ({ cmd, result }) => {
+  if (!result?.ok) return;
+  if (cmd.kind === 'unit.recruit') audio.play('recruit');
+  else if (/^army\.(move|attack|split|merge)|^fleet\./.test(cmd.kind)) audio.play('move');
+});
+const toMe = (e) => e?.to === state.playerNationId;
+state.events.on('diplomacy:proposal', (e) => { if (toMe(e)) audio.play('proposal'); });
+state.events.on('peace:offer', (e) => { if (toMe(e)) audio.play('proposal'); });
+state.events.on('mp:offer', () => audio.play('proposal'));
+state.events.on('chat:message', () => audio.play('chat'));
+// A soft click for buttons and choices (not the map).
+document.addEventListener('click', (e) => {
+  if (e.target.closest('button:not([disabled]), [role="button"], .seg label, [data-era], .nation-row')) audio.play('click');
+}, true);
+// M mutes and unmutes in a game.
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && state.phase === 'playing' && !e.target.closest?.('input, textarea, select, [contenteditable]')) {
+    settings.set('muted', !settings.values.muted);
+    notice(settings.values.muted ? 'Sound off (M to turn it back on)' : 'Sound on');
+  }
+});
 state.events.on('map:loaded', (map) => {
   setIconEra(map.era?.id);
   preloadFlags(map.era?.id);
@@ -823,6 +864,7 @@ screens.show(null);
 launcher = new Launcher(authEnabled() ? new AuthService() : new DemoAuthService());
 launcher.run().then(() => {
   onboarding.setUser(launcher.auth.user?.id);
+  settings.setUser(launcher.auth.user?.id);
   setupMultiplayer();
   screens.show('menu');
   menuCamera();
@@ -933,4 +975,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.ironMeridian = { get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };
+window.ironMeridian = { audio, get mpClient() { return mpClient; }, diplomacyUI, get lobbyUI() { return lobbyUI; }, commands, state, camera, renderer, loadMap, loadEra, screens, settings, setMapStyle, sim, feed, windows, ai, sandboxUI, victoryUI, saveUI, loadGame, peaceUI, tutorial, onboarding, startTutorial, input };

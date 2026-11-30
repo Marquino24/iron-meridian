@@ -95,12 +95,14 @@ export class Screens {
       const t = e.target;
       if (t.name === 'mapStyle') this.settings.set('mapStyle', t.value);
       if (t.name === 'quality') this.settings.set('quality', t.value);
+      if (t.name === 'muted' || t.name === 'reduceMotion') this.settings.set(t.name, t.checked);
       this.renderSettings();
     });
     form.addEventListener('input', (e) => {
       const t = e.target;
+      if (t.type === 'checkbox' || t.type === 'radio') return; // 'change' handles them; redrawing here would undo the tick
       if (t.name === 'uiScale') this.settings.set('uiScale', Number(t.value));
-      if (t.name === 'volume') this.settings.set('volume', Number(t.value));
+      if (t.name === 'volume' || t.name === 'musicVolume' || t.name === 'sfxVolume') this.settings.set(t.name, Number(t.value));
       this.renderSettings();
     });
     document.querySelector('#settings-form .help-btns').addEventListener('click', (e) => {
@@ -129,8 +131,17 @@ export class Screens {
     const scale = document.getElementById('set-ui-scale');
     scale.value = s.values.uiScale;
     document.getElementById('ui-scale-out').textContent = `${s.values.uiScale}%`;
-    const vol = document.getElementById('set-volume');
-    vol.value = s.values.volume;
-    document.getElementById('volume-out').textContent = `${s.values.volume}%`;
+    for (const [id, key] of [['volume', 'volume'], ['music', 'musicVolume'], ['sfx', 'sfxVolume']]) {
+      const input = document.getElementById(`set-${id}`);
+      input.value = s.values[key];
+      input.disabled = !!s.values.muted;
+      document.getElementById(`${id}-out`).textContent = s.values.muted ? 'muted' : `${s.values[key]}%`;
+    }
+    document.getElementById('set-muted').checked = !!s.values.muted;
+    document.getElementById('set-reduce-motion').checked = !!s.values.reduceMotion;
+    const osReduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('motion-note').textContent = osReduce
+      ? 'Your device asks for reduced motion, so the game already keeps it calm.'
+      : 'Also follows your device\'s "reduce motion" setting.';
   }
 }
