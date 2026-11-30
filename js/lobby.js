@@ -75,8 +75,15 @@ export class SupabaseLobby {
     const g = check(await this.db.from('games').select('*').eq('id', gameId).maybeSingle());
     return g && { ...g, created_by_me: g.created_by === this.me };
   }
-  /** My nation's view (fog of war; row-level security returns only mine). */
-  async view(gameId) { return check(await this.db.from('game_views').select('tick, state, nation_id').eq('game_id', gameId).maybeSingle()); }
+  /**
+   * My nation's view (fog of war; row-level security returns only mine). Owners
+   * may read every nation's view, so ask for this nation's by name.
+   */
+  async view(gameId, nation) {
+    let q = this.db.from('game_views').select('tick, state, nation_id').eq('game_id', gameId);
+    if (nation != null && nation >= 0) q = q.eq('nation_id', nation);
+    return check(await q.maybeSingle());
+  }
   async send(gameId, nation, kind, payload) {
     return check(await this.db.from('game_commands').insert({ game_id: gameId, nation_id: nation, kind, payload }).select('id').single());
   }

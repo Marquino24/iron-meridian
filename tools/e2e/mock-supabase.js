@@ -112,7 +112,10 @@
         return { data: single ? rows[0] ?? null : rows, error: null };
       }
       if (table === 'game_views') {
-        const rows = match(Object.values(db.views).filter((v) => seated(v.game_id)?.nation_id === v.nation_id));
+        // The 11B policy: your nation's view, or every view for an owner.
+        const rows = match(Object.values(db.views).filter((v) => seated(v.game_id)?.nation_id === v.nation_id || (isOwner(db) && !window.__mockNotOwnerInGame)));
+        // PostgREST: one row asked for, several found → an error, not the first.
+        if (single && rows.length > 1) return { data: null, error: { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' } };
         return { data: single ? rows[0] ?? null : rows, error: null };
       }
       if (table === 'game_commands') {
