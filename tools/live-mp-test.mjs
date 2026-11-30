@@ -134,7 +134,12 @@ try {
   await A.waitForSelector('[data-lobby="enter"]');
   const t0 = Date.now();
   await A.click('[data-lobby="enter"]');
-  await A.waitForFunction(() => window.ironMeridian.mpClient?.tick >= 1, null, { timeout: 120000 });
+  await A.waitForFunction(() => window.ironMeridian.mpClient?.tick >= 1, null, { timeout: 120000 }).catch(async (e) => {
+    const g = (await sql(`select status, tick, ticked_at, tick_lease_until, tick_requested_at, last_tick_ms from public.games where id = ${lit(gameId)}`))[0];
+    const d = await A.evaluate(async (id) => { const c = window.ironMeridian.mpClient; const r = await c?.net?.requestTick(id).then((x) => JSON.stringify(x).slice(0, 600), (x) => `ERR ${x.message}`); return { has: !!c, tick: c?.tick, r, text: document.body.innerText.slice(0, 300) }; }, gameId);
+    console.log('     DEBUG game', JSON.stringify(g), '\n     DEBUG client', JSON.stringify(d));
+    throw e;
+  });
   check(true, `Ada entered: the first server tick set up the world (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   await B.click('[data-lobby="list"]');
   await B.click(`.lobby-open:has-text("Live test ${tag}")`);
@@ -263,7 +268,7 @@ try {
   check(!errors.length, `no page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 } catch (e) {
   failures++;
-  console.log(`FAIL ${e.message}`);
+  console.log(`FAIL ${e.message.split('\n')[0]}\n     at ${(e.stack ?? '').split('\n').find((l) => l.includes('live-mp-test')) ?? '?'}`);
 } finally {
   // Clean up everything the test created.
   await browser?.close().catch(() => {});
