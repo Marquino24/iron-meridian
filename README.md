@@ -87,7 +87,7 @@ Starting buildings: capitals have Barracks II, a Mine/Factory, a Farm and (if co
 
 **Command windows.** The command bar (bottom center; a bottom row on phones) opens three windows that float over the map (drag them by the title bar; on phones they're full-screen sheets, one at a time). The game keeps running underneath. Shortcuts: **A** Army, **P** Production, **B** Buildings, **Esc** closes the top one. Map panning by keyboard uses the arrow keys.
 - **Army:** totals per unit type, then every army and fleet with location, units by type, HP and status (idle, moving, in battle, embarked, occupying, retreating). Filter and sort; click a row to fly there and select it.
-- **Production:** every city with its recruit queue and construction (progress bars). Bulk recruit: pick a unit and a quantity per city, tick cities (Select all / All with Barracks), see the total cost, confirm. Bulk build works the same for buildings. Cities that can't do it are greyed out with the reason (needs Barracks III, not coastal, already building…).
+- **Production:** every city with its recruit queue and construction (progress bars). Bulk recruit: pick a unit and a quantity per city, tick cities (Select all / All with Barracks), see the total cost, confirm. Bulk build works the same for buildings. Cities that can't do it are grayed out with the reason (needs Barracks III, not coastal, already building…).
 - **Buildings:** cities as rows, buildings as columns, levels as pips. Tap a cell for the next level's effect, cost and time, then upgrade; tick rows to upgrade one building type in all of them.
 
 The city panel keeps quick single-city actions in **Recruit** and **Build** tabs.

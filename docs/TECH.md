@@ -136,11 +136,11 @@ Old saves: 27 of 28 old techs carry over; refunded: i7.
 | Economy | III | Research Laboratories | +1 research slot; +15% money | War Bonds | grow |
 | Economy | III | Occupation Authorities | Conquered land integrates 40% faster; +15% food | Total Mobilization | hold |
 | Economy | III | Open-Hearth Steel | +15% steel | Oil Refining | grow |
-| Infrastructure | I | Motor Lorries | +10% movement speed | — | grow |
+| Infrastructure | I | Motor Trucks | +10% movement speed | — | grow |
 | Infrastructure | I | Railways | Railways level III unlocked | — | grow |
 | Infrastructure | I | Dry Docks | Port level III unlocked | — | grow |
 | Infrastructure | II | Prefabrication | Construction 20% faster | Railways | grow |
-| Infrastructure | II | Shell Factories | Recruitment 15% faster | Motor Lorries | grow |
+| Infrastructure | II | Shell Factories | Recruitment 15% faster | Motor Trucks | grow |
 | Infrastructure | II | ★ **Strategic Railways** | ★ Armies move 30% faster through your own provinces | Railways | defend |
 | Infrastructure | III | Assembly Lines | Construction 20% cheaper | Prefabrication | grow |
 | Infrastructure | III | Electrification | +10% movement speed; +10% all production | Prefabrication, Strategic Railways | grow |

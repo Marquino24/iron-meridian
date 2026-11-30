@@ -5,7 +5,7 @@
  * Production: every city you own with its recruit queue and construction.
  * Bulk recruit: pick a unit and a quantity, tick cities (or "Select all" /
  * "All with Barracks"), see the total cost, confirm. Bulk build works the
- * same way for buildings. Cities that can't do it are greyed out with the
+ * same way for buildings. Cities that can't do it are grayed out with the
  * reason.
  *
  * Buildings: one row per city (plus oil fields), one column per building,
