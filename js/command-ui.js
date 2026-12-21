@@ -285,7 +285,8 @@ export class CommandUI {
 
     if (p.oil && this.sim.buildings.set.industrial) out.push('<p class="hint-line oil-note">⬮ Oil deposit: an oil well here produces oil.</p>');
     if (p.owner === me) {
-      const site = p.isCity || (p.oil && this.sim.buildings.set.industrial);
+      // Cities recruit and build; territories (step 16) build farms, mines, forts and roads.
+      const site = true;
       if (site) {
         const tab = p.isCity ? this.cityTab : 'build';
         out.push(`<div class="tabs panel-tabs" role="tablist">
@@ -293,7 +294,7 @@ export class CommandUI {
           <button type="button" role="tab" data-cmd="city-tab" data-tab="build" aria-selected="${tab === 'build'}" class="${tab === 'build' ? 'on' : ''}">Build${this.sim.buildings.construction.has(p.id) ? ' · 1' : ''}</button>
         </div>`);
         out.push(tab === 'recruit' ? this.recruitHtml(p) : this.buildHtml(p));
-      } else out.push('<p class="hint-line">Recruit and build in cities you own.</p>');
+      }
     } else if (p.owner >= 0) {
       out.push(this.nationHtml(st.getNation(p.owner)));
     } else {
@@ -356,10 +357,10 @@ export class CommandUI {
           <span class="unit-name">${esc(B.name(k))}</span>
           ${lv > 3 || (job?.type === k && job.level > 3) ? `<span class="lvl-badge" title="Level ${lv}">${ROMAN[lv]}${job?.type === k ? ` → ${ROMAN[job.level]}` : ''}</span>` : `<span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : job?.type === k && i === job.level ? 'next' : ''}"></i>`).join('')}</span>`}
         </div>
-        <div class="recruit-stats">${lv < B.maxLevel() ? `Level ${ROMAN[lv + 1]}: ${esc(B.describe(k, lv + 1))}` : `Max level: ${esc(B.describe(k, lv))}`}</div>
-        ${lv < B.maxLevel() ? `<div class="recruit-cost">${costHtml(c.cost, E.get(me), E.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
+        <div class="recruit-stats">${lv < B.maxFor(p, k) ? `Level ${ROMAN[lv + 1]}: ${esc(B.describe(k, lv + 1, p))}` : `Max level: ${esc(B.describe(k, lv, p))}`}</div>
+        ${lv < B.maxFor(p, k) ? `<div class="recruit-cost">${costHtml(c.cost, E.get(me), E.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
         <div class="recruit-act">${c.ok ? '' : `<span class="why">${esc(c.reason)}</span>`}
-          ${lv < B.maxLevel() ? `<button type="button" class="btn small" data-cmd="build" data-type="${k}" ${c.ok && afford ? '' : 'disabled'}>${lv ? 'Upgrade' : 'Build'}</button>` : ''}</div>
+          ${lv < B.maxFor(p, k) ? `<button type="button" class="btn small" data-cmd="build" data-type="${k}" ${c.ok && afford ? '' : 'disabled'}>${lv ? 'Upgrade' : 'Build'}</button>` : ''}</div>
       </li>`;
     }).join('');
     const current = job ? `<div class="section-title">UNDER CONSTRUCTION</div>

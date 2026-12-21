@@ -25,6 +25,12 @@ export const MAX_LEVEL = 3;
 /** Ultra Sandbox (step 16): no level limit (this is only a sanity cap). */
 export const ULTRA_MAX_LEVEL = 999;
 export const BUILDING_TYPES = ['farm', 'mine', 'oilwell', 'barracks', 'port', 'fort', 'roads'];
+/** What a territory (a province without a city, step 16) can build, besides an oil well on a deposit. */
+export const TERRITORY_TYPES = ['farm', 'mine', 'fort', 'roads'];
+/** Territories stop at level II (no limit in Ultra Sandbox). */
+export const TERRITORY_MAX_LEVEL = 2;
+/** A territory's farm or mine yields this share of a city's (a mine in the mountains, all of it). */
+export const TERRITORY_YIELD = 0.5;
 
 // Levels I–III as before; past III (Ultra Sandbox only) each level keeps growing.
 const levelCost = (L) => (L <= 3 ? [1, 2, 3.5][L - 1] : 3.5 * 1.5 ** (L - 3));
@@ -118,6 +124,15 @@ export class Buildings {
   /** The highest level any building can reach: III, or no limit in Ultra Sandbox (step 16). */
   maxLevel() { return this.state.ultra ? ULTRA_MAX_LEVEL : MAX_LEVEL; }
 
+  /** The highest level in a territory: II, or no limit in Ultra Sandbox. */
+  territoryMaxLevel() { return this.state.ultra ? this.maxLevel() : TERRITORY_MAX_LEVEL; }
+
+  /** The level cap for a building in a province: a city's, or a territory's (an oil well counts as a city's). */
+  maxFor(p, type) { return p && !p.isCity && type !== 'oilwell' ? this.territoryMaxLevel() : this.maxLevel(); }
+
+  /** Your provinces without a city (the Buildings window's Territories list). */
+  territories(nation) { return this.state.provinces.filter((p) => p.owner === nation && !p.isCity); }
+
   /** Resource cost of a level, limited to this era's resources. */
   costOf(type, level, nation = -1) {
     const m = nation >= 0 ? this.research?.buildCostMult(nation) ?? 1 : 1;
@@ -141,7 +156,8 @@ export class Buildings {
     if (type === 'oilwell') {
       if (!this.set.industrial) return { ...out, reason: 'From WWI on' };
       if (!p.oil) return { ...out, reason: 'No oil here' };
-    } else if (!p.isCity) return { ...out, reason: 'Only in cities' };
+    } else if (!p.isCity && !TERRITORY_TYPES.includes(type)) return { ...out, reason: 'Only in cities' };
+    else if (!p.isCity && level > this.territoryMaxLevel()) return { ...out, reason: `Territories: up to level ${['', 'I', 'II', 'III'][this.territoryMaxLevel()] ?? this.territoryMaxLevel()}` };
     if (type === 'port' && !p.seaNeighbors.length) return { ...out, reason: 'Needs a coast' };
     if (level > max) return { ...out, reason: 'Fully built' };
     if (this.research && level > this.research.maxBuildingLevel(owner, type, max)) {
@@ -211,11 +227,15 @@ export class Buildings {
     const b = this.levels.get(p.id);
     const y = {};
     if (!b) return y;
-    if (b.farm) y.food = FARM(b.farm);
+    // A territory (no city) farms and mines at half a city's rate (a mine in the mountains: full);
+    // it has no factory, so no money or electronics from its mine.
+    const t = p.isCity ? 1 : TERRITORY_YIELD;
+    const tm = p.isCity || p.terrain === 'mountains' ? 1 : TERRITORY_YIELD;
+    if (b.farm) y.food = Math.round(FARM(b.farm) * t);
     if (b.mine) {
-      y.steel = MINE(b.mine);
-      if (this.set.industrial) y.money = FACTORY_MONEY(b.mine);
-      if (this.set.keys.includes('electronics')) y.electronics = FACTORY_ELEC(b.mine);
+      y.steel = Math.round(MINE(b.mine) * tm);
+      if (this.set.industrial && p.isCity) y.money = FACTORY_MONEY(b.mine);
+      if (this.set.keys.includes('electronics') && p.isCity) y.electronics = FACTORY_ELEC(b.mine);
     }
     if (b.oilwell && this.set.industrial) y.oil = OIL(b.oilwell);
     return y;
@@ -226,12 +246,15 @@ export class Buildings {
   fortBonus(pid) { return 1 + FORT_BONUS * this.level(pid, 'fort'); }
 
   /** Short description of what the next level does. */
-  describe(type, level) {
+  describe(type, level, p = null) {
     const L = Math.min(level, this.maxLevel());
     const lbl = this.set.labels;
+    // A territory: half a city's farming and mining (full mining in the mountains), no factory.
+    const town = !p || p.isCity;
+    const t = town ? 1 : TERRITORY_YIELD, tm = town || p.terrain === 'mountains' ? 1 : TERRITORY_YIELD;
     switch (type) {
-      case 'farm': return `+${FARM(L)} ${lbl.food.toLowerCase()}/day`;
-      case 'mine': return [`+${MINE(L)} ${lbl.steel.toLowerCase()}`, this.set.industrial && `+${FACTORY_MONEY(L)} money`, lbl.electronics && `+${FACTORY_ELEC(L)} electronics`].filter(Boolean).join(', ') + '/day';
+      case 'farm': return `+${Math.round(FARM(L) * t)} ${lbl.food.toLowerCase()}/day`;
+      case 'mine': return [`+${Math.round(MINE(L) * tm)} ${lbl.steel.toLowerCase()}`, town && this.set.industrial && `+${FACTORY_MONEY(L)} money`, town && lbl.electronics && `+${FACTORY_ELEC(L)} electronics`].filter(Boolean).join(', ') + '/day';
       case 'oilwell': return `+${OIL(L)} oil/day`;
       case 'barracks': return [`recruits ${['', 'infantry', '+ ranged', '+ mobile'][Math.min(L, 3)]}`, L > 1 && `${Math.round((1 - trainFactor(L)) * 100)}% faster`].filter(Boolean).join(', ');
       case 'port': return ['builds ships', L > 1 && `${Math.round((1 - trainFactor(L)) * 100)}% faster`].filter(Boolean).join(', ');

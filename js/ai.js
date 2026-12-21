@@ -293,7 +293,7 @@ export class AI {
   }
 
   // Buildings: at most two new constructions per think, keeping a reserve.
-  doBuildings({ n, P, cities, border, enemies }) {
+  doBuildings({ n, P, cities, border, enemies, mine }) {
     const B = this.sim.buildings, E = this.sim.economy;
     const stock = E.get(n), inc = E.income(n).perDay;
     const free = cities.filter((p) => !B.construction.has(p.id));
@@ -314,6 +314,17 @@ export class AI {
       if (p.seaNeighbors.length && !lv.port && !cities.some((c) => B.level(c.id, 'port') > 0)) wants.push([p.id, 'port', 4]);
       if (atBorder && (enemies.length || P.fort >= 0.5) && lv.fort < MAX_LEVEL) wants.push([p.id, 'fort', 2 + P.fort * 4]);
       if (p.isCapital && lv.roads < 2) wants.push([p.id, 'roads', 1]);
+    }
+    // Territories (step 16): forts on a threatened border, farms when food runs short, mines in the mountains.
+    const TMAX = B.territoryMaxLevel ? Math.min(B.territoryMaxLevel(), 3) : 0;
+    let tw = 0;
+    for (const p of mine ?? []) {
+      if (tw >= 6 || p.isCity || B.construction.has(p.id)) continue;
+      const lv = B.of(p.id);
+      const edge = p.neighbors.some((q) => { const o = this.state.provinces[q].owner; return o >= 0 && o !== n && enemies.includes(o); });
+      if (edge && lv.fort < TMAX) { wants.push([p.id, 'fort', 1.5 + P.fort * 2]); tw++; }
+      else if (foodShort && lv.farm < TMAX) { wants.push([p.id, 'farm', 2.5]); tw++; }
+      else if (p.terrain === 'mountains' && lv.mine < TMAX && days('steel') < 20) { wants.push([p.id, 'mine', 1]); tw++; }
     }
     if (this.sim.economy.set.industrial) {
       for (const p of this.state.provinces) if (p.owner === n && p.oil && !B.construction.has(p.id) && B.level(p.id, 'oilwell') < MAX_LEVEL) wants.push([p.id, 'oilwell', days('oil') < 10 ? 5 : 1.5]);
