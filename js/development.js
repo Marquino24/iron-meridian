@@ -45,6 +45,30 @@ export const WEIGHTS = {
     'Roman Empire': [100, 60], 'Han Empire': [90, 58], 'Parthian Empire': [15, 10], 'Kushan Empire': [15, 12],
     'Saka Kingdom': [8, 6], 'Satavahana Empire': [25, 25], Goguryeo: [3, 3], Axum: [4, 4],
   },
+  alexander: {
+    'Empire of Alexander': [100, 30], 'Nanda Empire': [60, 30], 'Zhou States': [70, 25], Qin: [30, 8],
+    'Carthaginian Empire': [30, 6], Mahajanapadas: [25, 15], 'Kingdom of Kush': [8, 2], 'Celtic Tribes': [10, 8],
+  },
+  viking: {
+    'Song Empire': [100, 60], 'Byzantine Empire': [30, 12], 'Fatimid Caliphate': [25, 10], 'Caliphate of Córdoba': [20, 7],
+    'Holy Roman Empire': [18, 10], 'Kyivan Rus': [10, 6], 'Ghaznavid Emirate': [14, 8], 'North Sea Empire': [8, 3],
+  },
+  mongol: {
+    'Mongol Empire': [140, 90], 'Sultanate of Delhi': [40, 40], 'Holy Roman Empire': [26, 15], 'Kingdom of France': [24, 15],
+    'Mamluk Sultanate': [20, 6], 'Byzantine Empire': [8, 3], 'Kamakura Shogunate': [12, 8], 'Mali Empire': [10, 6],
+  },
+  discovery: {
+    'Ming Empire': [100, 100], 'Holy Roman Empire': [30, 16], 'Kingdom of France': [28, 15], 'Ottoman Empire': [18, 8],
+    'Crown of Castile': [12, 6], 'Mamluk Sultanate': [12, 5], 'Grand Duchy of Moscow': [8, 5], Portugal: [3, 1],
+  },
+  napoleon: {
+    'Qing Empire': [228, 330], 'United Kingdom of Great Britain': [36, 16], 'French Republic': [35, 29], 'Russian Empire': [38, 37],
+    'Habsburg Monarchy': [25, 22], 'Kingdom of Prussia': [14, 9], 'Kingdom of Spain': [14, 11], 'Ottoman Empire': [15, 20],
+  },
+  empires: {
+    'Qing Empire': [190, 370], 'United Kingdom of Great Britain and Ireland': [100, 35], 'United States of America': [98, 50], 'Russian Empire': [70, 85],
+    'German Empire': [72, 45], 'French Republic': [70, 38], 'Austria-Hungary': [40, 38], 'Kingdom of Italy': [40, 28], 'Ottoman Empire': [20, 25],
+  },
   medieval: {
     'Song Empire': [110, 70], 'Mongol Empire': [20, 10], 'Holy Roman Empire': [24, 14], 'Byzantine Empire': [18, 10],
     'Almohad Caliphate': [16, 10], 'Kingdom of France': [20, 12], 'Angevin Empire': [14, 7], 'Khwarazmian dynasty': [16, 10],

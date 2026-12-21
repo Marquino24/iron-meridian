@@ -15,7 +15,7 @@
 
 import { buildingSvg } from './icons.js';
 import { esc, fmtHours, costHtml, ROLE_GLYPH, ROMAN, bar } from './ui-kit.js';
-import { BUILDINGS, MAX_LEVEL, UNIT_REQUIREMENT } from './buildings.js';
+import { BUILDINGS, UNIT_REQUIREMENT, TERRITORY_TYPES } from './buildings.js';
 
 /** Sum of several costs. */
 function addCost(total, cost, n = 1) {
@@ -309,17 +309,30 @@ export class BuildingsWindow extends CityWindowBase {
     this.key = 'b';
     this.cell = null;        // { pid, type } tapped
     this.bulkType = 'farm';
+    this.scope = 'cities';   // 'cities' | 'territories' (step 16: provinces without a city build too)
+  }
+
+  /** Cities (and oil fields), or territories: provinces without a city. */
+  sites() {
+    if (this.scope !== 'territories') return super.sites();
+    return this.sim.buildings.territories(this.me).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** The columns: every building in cities, the territory ones (and oil wells) in territories. */
+  columns() {
+    const B = this.sim.buildings;
+    return this.scope === 'territories' ? B.types.filter((k) => TERRITORY_TYPES.includes(k) || k === 'oilwell') : B.types;
   }
 
   signature() {
     const B = this.sim.buildings;
-    if (!B.types.includes(this.bulkType)) this.bulkType = B.types[0];
+    if (!this.columns().includes(this.bulkType)) this.bulkType = this.columns()[0];
     const sites = this.sites();
     const s = this.stock();
     const c = this.cell ? B.check(this.cell.pid, this.cell.type, { ignoreCost: true }) : null;
     const canCell = c ? +this.sim.economy.canAfford(this.me, c.cost) : '';
     const bulk = this.bulkOrder();
-    return [this.cell?.pid, this.cell?.type, this.bulkType, [...this.selected].join(','), canCell, +this.sim.economy.canAfford(this.me, bulk.total), Object.keys(s).length,
+    return [this.scope, this.cell?.pid, this.cell?.type, this.bulkType, [...this.selected].join(','), canCell, +this.sim.economy.canAfford(this.me, bulk.total), Object.keys(s).length,
       ...sites.map((p) => `${p.id}:${Object.values(B.of(p.id)).join('')}:${B.construction.get(p.id)?.type ?? ''}`)].join('|');
   }
 
@@ -340,9 +353,10 @@ export class BuildingsWindow extends CityWindowBase {
 
   render(body) {
     const B = this.sim.buildings;
-    const types = B.types;
+    const types = this.columns();
     if (!types.includes(this.bulkType)) this.bulkType = types[0];
     const sites = this.sites();
+    const terr = this.scope === 'territories';
     this.pruneSelection(sites);
     const stock = this.stock();
 
@@ -355,7 +369,7 @@ export class BuildingsWindow extends CityWindowBase {
       const building = job && job.type === type;
       return `<td class="b-cell ${na ? 'na' : ''} ${sel ? 'sel' : ''} ${building ? 'busy' : ''}">
         ${na ? '<span class="dim">—</span>' : `<button type="button" data-cell="${p.id}:${type}" aria-label="${esc(B.name(type))} in ${esc(this.cityName(p))}: level ${lv}">
-          <span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : building && i === job.level ? 'next' : ''}"></i>`).join('')}</span>
+          ${lv > 3 || (building && job.level > 3) ? `<span class="lvl-badge" title="Level ${lv}">${ROMAN[lv]}${building ? `→${ROMAN[job.level]}` : ''}</span>` : `<span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : building && i === job.level ? 'next' : ''}"></i>`).join('')}</span>`}
           ${building ? bar(job.done / job.total, `data-c="${p.id}"`) : ''}</button>`}
       </td>`;
     };
@@ -370,9 +384,9 @@ export class BuildingsWindow extends CityWindowBase {
         const job = B.construction.get(p.id);
         const can = c.ok && this.sim.economy.canAfford(this.me, c.cost);
         detail = `<div class="cell-detail">
-          <div><b>${esc(B.name(type))} ${lv === 0 ? '(new) → I' : lv < MAX_LEVEL ? `${ROMAN[lv]} → ${ROMAN[lv + 1]}` : `${ROMAN[lv]} (max)`}</b> in ${esc(this.cityName(p))}
-            <small>${lv < MAX_LEVEL ? esc(B.describe(type, lv + 1)) : esc(B.describe(type, lv))}</small></div>
-          ${lv < MAX_LEVEL ? `<div class="detail-cost">${costHtml(c.cost, stock, this.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
+          <div><b>${esc(B.name(type))} ${lv === 0 ? '(new) → I' : lv < B.maxFor(p, type) ? `${ROMAN[lv]} → ${ROMAN[lv + 1]}` : `${ROMAN[lv]} (max)`}</b> in ${esc(this.cityName(p))}
+            <small>${lv < B.maxFor(p, type) ? esc(B.describe(type, lv + 1, p)) : esc(B.describe(type, lv, p))}</small></div>
+          ${lv < B.maxFor(p, type) ? `<div class="detail-cost">${costHtml(c.cost, stock, this.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
           ${job && job.type === type ? `<button type="button" class="btn small ghost" data-cancel="${p.id}">Cancel (refund)</button>` : ''}
           ${c.ok ? `<button type="button" class="btn small primary" data-upgrade ${can ? '' : 'disabled'}>${can ? 'Upgrade' : 'Not enough resources'}</button>` : `<span class="why">${esc(c.reason)}</span>`}
         </div>`;
@@ -381,14 +395,20 @@ export class BuildingsWindow extends CityWindowBase {
 
     const bulk = this.bulkOrder();
     const bulkCan = bulk.ok.length && this.sim.economy.canAfford(this.me, bulk.total);
+    const nCities = super.sites().length, nTerr = B.territories(this.me).length;
     body.innerHTML = `
+      <div class="tabs scope-tabs" role="tablist" aria-label="Where to build">
+        <button type="button" role="tab" data-scope="cities" aria-selected="${!terr}" class="${terr ? '' : 'on'}">Cities · ${nCities}</button>
+        <button type="button" role="tab" data-scope="territories" aria-selected="${terr}" class="${terr ? 'on' : ''}">Territories · ${nTerr}</button>
+      </div>
+      ${terr ? `<p class="setting-note scope-note">Provinces without a city: farms and mines at half a city's output (mines in the mountains: full), forts and roads as in a city, ${B.territoryMaxLevel() > 3 ? 'with no level limit (Ultra Sandbox)' : `up to level ${ROMAN[B.territoryMaxLevel()]}`}. No barracks or ports outside cities.</p>` : ''}
       ${this.selectAllBig(sites)}
       ${sites.length ? `<div class="grid-wrap"><table class="win-table b-grid">
-        <thead><tr><th class="c-check"></th><th class="c-name">City</th>${types.map((k) => `<th><button type="button" data-col="${k}" class="${k === this.bulkType ? 'on' : ''}" title="${esc(B.name(k))}: ${esc(B.describe(k, 1))}"><span class="b-glyph">${buildingSvg(k)}</span><span class="b-name">${esc(B.name(k))}</span></button></th>`).join('')}</tr></thead>
+        <thead><tr><th class="c-check"></th><th class="c-name">${terr ? 'Territory' : 'City'}</th>${types.map((k) => `<th><button type="button" data-col="${k}" class="${k === this.bulkType ? 'on' : ''}" title="${esc(B.name(k))}: ${esc(B.describe(k, 1))}"><span class="b-glyph">${buildingSvg(k)}</span><span class="b-name">${esc(B.name(k))}</span></button></th>`).join('')}</tr></thead>
         <tbody>${sites.map((p) => `<tr class="${this.selected.has(p.id) ? 'sel' : ''}">
           <td class="c-check"><label class="hit"><input type="checkbox" data-pick="${p.id}" ${this.selected.has(p.id) ? 'checked' : ''} aria-label="Select ${esc(this.cityName(p))}"></label></td>
           <td class="c-name"><button type="button" class="link-btn" data-city="${p.id}">${p.isCapital ? '★ ' : ''}${esc(this.cityName(p))}</button>${p.isCity ? '' : ' <em>oil</em>'}</td>
-          ${types.map((k) => cellHtml(p, k)).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="empty">You have no cities.</p>'}
+          ${types.map((k) => cellHtml(p, k)).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">You have no ${terr ? 'territories' : 'cities'}.</p>`}
       ${detail}
       <div class="win-foot">
         <div class="foot-sum">
@@ -410,6 +430,7 @@ export class BuildingsWindow extends CityWindowBase {
     const B = this.sim.buildings;
     if (d.cell) { const [pid, type] = d.cell.split(':'); this.cell = { pid: Number(pid), type }; return true; }
     if (d.col) { this.bulkType = d.col; return true; }
+    if (d.scope) { this.scope = d.scope; this.cell = null; this.selected.clear(); return true; }
     if (d.city) { this.actions.openCity(Number(d.city)); return false; }
     if ('upgrade' in d && this.cell) {
       const r = this.sim.commands.issue('building.build', { province: this.cell.pid, type: this.cell.type });

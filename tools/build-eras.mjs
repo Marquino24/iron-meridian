@@ -225,9 +225,9 @@ function tagFeatures(era, src) {
     } else {
       name = p.NAME;
       if (!name) key = '~Unknown';
-      else if (NON_STATE_RE.test(name)) key = `~${name.trim()}`;
+      else if (NON_STATE_RE.test(name) || era.unclaimed?.includes(name)) key = `~${name.trim()}`;
       else {
-        const subj = typeof p.SUBJECTO === 'string' && !/^\d+$/.test(p.SUBJECTO) ? p.SUBJECTO : name;
+        const subj = typeof p.SUBJECTO === 'string' && p.SUBJECTO.trim() && !/^\d+$/.test(p.SUBJECTO) ? p.SUBJECTO : name;
         key = era.aliases[subj] ?? era.aliases[name] ?? subj;
       }
     }
@@ -236,6 +236,21 @@ function tagFeatures(era, src) {
     if (!groups.has(key)) groups.set(key, { key, unclaimed: key.startsWith('~'), members: [] });
     const c = roughCentroid(f.geometry);
     if (c) groups.get(key).members.push({ name, ...c });
+  }
+  // Busy maps (step 16: 1492 has 1,300 named groups, 1800 almost 600): keep the
+  // `maxNations` largest states (majors and curated capitals always), the rest
+  // become unclaimed land that keeps its name as a region label.
+  if (era.maxNations) {
+    const keep = new Set([...(era.majors ?? []), ...Object.keys(era.capitals ?? {}), ...(era.keep ?? [])]);
+    const lat = (g) => g.members.reduce((t, m) => t + m.area * Math.cos((m.lat * Math.PI) / 180), 0);
+    const claimed = [...groups.values()].filter((g) => !g.unclaimed).sort((x, y) => (keep.has(y.key) - keep.has(x.key)) || lat(y) - lat(x));
+    for (const g of claimed.slice(era.maxNations)) {
+      if (keep.has(g.key)) continue;
+      g.unclaimed = true;
+      g.label = g.key;
+    }
+    for (const f of src.features) { const g = groups.get(f.properties.G); if (g?.unclaimed && !f.properties.G.startsWith('~')) f.properties.G = `~${g.key}`; }
+    for (const g of [...groups.values()]) if (g.unclaimed && !g.key.startsWith('~')) { groups.delete(g.key); g.key = `~${g.key}`; groups.set(g.key, g); }
   }
   return groups;
 }
@@ -266,8 +281,18 @@ function metropole(group) {
   return containing ?? group.members.slice().sort((a, b) => b.area - a.area)[0];
 }
 
+/** A name in a script the game's fonts can't show (Osage, syllabics…): its bracketed English form. */
+function readable(name) {
+  if (!/[^\u0000-\u024F\u1E00-\u1EFF\u02B0-\u02FF\u0300-\u036F\u2018-\u201F]/.test(name)) return name;
+  const m = name.match(/\(([^()]+)\)\s*$/);
+  return (m ? m[1] : name.replace(/[^\u0000-\u024F\u1E00-\u1EFF\u0300-\u036F\s'’-]/g, '')).trim() || name;
+}
+/** Drop a stray bracket the source left at the start ("[Gáuigú (Kiowa)"). */
+const tidy = (name) => (name.includes(']') ? name : name.replace(/^\[+/, '')).trim();
+
 function displayName(era, group) {
   if (era.names?.[group.key]) return era.names[group.key];
+  if (era.cleanNames) return tidy(readable(group.key));
   if (era.source === 'ne') return group.key;
   // Prefer a more formal member name that contains the key ("Kingdom of Italy" for "Italy").
   const formal = group.members.map((m) => m.name).filter((n) => n && n !== group.key && n.includes(group.key) && !n.includes('('));
@@ -505,7 +530,7 @@ async function buildEra(era, places) {
       if (s) { cap = { name: cur[0], x: s.x, y: s.y }; stats.capitalsCurated++; }
       else stats.unplaced.push(`${c.key} capital ${cur[0]}`);
     }
-    if (!cap && era.id !== 'rome' && era.id !== 'medieval') {
+    if (!cap && !era.cities) { // eras with a curated city list (Rome, Medieval, …) don't use modern capitals
       // Natural Earth national capitals inside this territory, nearest the home country.
       const home = metropole(c.group);
       const hp = project(home.lon, home.lat);
@@ -742,6 +767,17 @@ async function buildEra(era, places) {
     const r = (hashSeed(`${era.id}:${p.id}`) % 1000) / 1000;
     p.terrain = p.city && !p.city.generated && (p.city.capital || r < 0.6) ? 'urban' : terrainAt(lon, lat, r);
     p.name = p.regionName ?? p.city?.name ?? names();
+  }
+  // Regions the source map gives to the wrong country (era.regionOwners: { region: [countryKey, isCapital] }).
+  for (const [region, [key, capital]] of Object.entries(era.regionOwners ?? {})) {
+    const p = provinces.find((q) => q.name === region), ci = countries.findIndex((c) => c.key === key);
+    if (!p || ci < 0) { console.warn(`     regionOwners: ${region} → ${key} not found`); continue; }
+    p.country = ci;
+    if (capital) {
+      for (const q of provinces) if (q.country === ci && q.city?.capital) q.city = q.city.generated ? null : { ...q.city, capital: false };
+      p.city = { name: p.city?.name ?? region, x: p.seed.x, y: p.seed.y, capital: true };
+      p.terrain = 'urban';
+    }
   }
 
   // --- Nations: order by size, colors (neighbors differ), flags ------------------------------------

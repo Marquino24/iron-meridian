@@ -16,14 +16,13 @@
 
 import { snapshot, writeSlot, listSlots, readSlot, deleteSlot, exportText, importBytes, fileName, SLOTS, AUTO_SLOT, isPersistent } from './save.js';
 import { drawFlag } from './flags.js';
-import { esc } from './ui-kit.js';
+import { esc, gameDate } from './ui-kit.js';
 import { svgIcon } from './icons.js';
 
 const WEEK = 7 * 864e5;
 const DIFF = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 /** "16 Dec 1939" for an in-game time. */
-export const gameDate = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 function ago(ms) {
   const s = (Date.now() - ms) / 1000;

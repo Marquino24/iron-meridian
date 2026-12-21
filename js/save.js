@@ -75,8 +75,10 @@ export function snapshot({ state, sim, feed }, extra = {}) {
     armies: { list: [...armies.list.values()], ...pick(armies, ['queues', 'nextId', 'counters', 'refitClock', 'started']) },
     combat: { battles, active: [...combat.active].map(([node, b]) => [node, b.id]), ...pick(combat, ['wars', 'warInfo', 'truces', 'history', 'occupations', 'nextId', 'levyHours']) },
     research: [...research.nations].map(([n, r]) => [n, { done: r.done, active: r.active, queue: r.queue }]),
+    researchUltra: [...research.ultra],
+    ultra: st.ultra,
     ai: pick(ai, ['difficulty', 'enabled', 'disabled', 'brains', 'clockHours']),
-    diplomacy: pick(diplomacy, ['treaties', 'memory', 'links', 'metBy', 'lastAny', 'lastFrom']),
+    diplomacy: pick(diplomacy, ['treaties', 'memory', 'links', 'metBy', 'lastAny', 'lastFrom', 'coalitions', 'coalitionPairs']),
     victory: pick(victory, ['config', 'over', 'continued', 'started', 'lastCheck', 'stats']),
     sandboxTools: { instant: sandbox.instant },
     feed: feed ? { items: feed.items.slice(0, 80), nextId: feed.nextId } : null,
@@ -95,6 +97,7 @@ export function snapshot({ state, sim, feed }, extra = {}) {
     days: Math.round((st.clock.time - st.clock.start) / 864e5),
     difficulty: ai.difficulty,
     sandbox: st.sandbox,
+    ultra: st.ultra,
     victory: victory.config.mode,
     points: victory.scoreOf(me).points,
     provinces: victory.scoreOf(me).provinces,
@@ -117,6 +120,7 @@ export function restore({ state, sim, feed }, save) {
   if (map.era.id !== save.meta.era || d.owners.length !== map.provinces.length) throw new Error('The save does not match this map.');
 
   st.setSandbox(d.sandbox);
+  st.setUltra(!!d.ultra);
   st.setPlayerNation(d.player);
   map.provinces.forEach((p, i) => {
     p.owner = d.owners[i]; p.homeOf = d.homeOf[i];
@@ -150,6 +154,7 @@ export function restore({ state, sim, feed }, save) {
   combat.levyHours ??= 0; // saves from before step 9
 
   research.nations = new Map(d.research.map(([n, r]) => [n, { ...r, fx: null }]));
+  research.ultra = new Map(d.researchUltra ?? []);
   if (sim.commands) {
     sim.commands.reset();
     if (d.offers) {

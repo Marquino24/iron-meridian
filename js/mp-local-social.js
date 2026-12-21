@@ -94,3 +94,152 @@ export function savePush(db, me, sub) {
   db.pushSubs.push({ ...sub, user_id: me, created_at: new Date().toISOString() });
 }
 export function dropPush(db, me, endpoint) { prep(db); db.pushSubs = db.pushSubs.filter((s) => !(s.endpoint === endpoint && s.user_id === me)); }
+
+// --- Alliance groups and friends (step 16, docs/supabase-multiplayer-16.sql) ---------------------
+// db.coalitions [{ id, game_id, name, max_members, open, created_by, created_at }],
+// db.coalitionMembers [{ coalition_id, game_id, user_id, nation_id }], db.coalitionInvites
+// [{ coalition_id, user_id, invited_by }], db.friendships [{ requester, addressee, status, created_at }].
+
+export const COALITION_MAX = 8;
+const prepAlliance = (db) => { db.coalitions ??= []; db.coalitionMembers ??= []; db.coalitionInvites ??= []; db.friendships ??= []; db.names ??= {}; return db; };
+const newId = () => (globalThis.crypto?.randomUUID?.() ?? `c-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+function allianceSeat(db, g, me) {
+  const game = db.games.find((x) => x.id === g);
+  if (!game) throw new Error('No such game.');
+  if (game.status === 'finished') throw new Error('This game is over.');
+  const seat = seatOf(db, g, me);
+  if (!seat) throw new Error('You are not a player in this game.');
+  return seat.nation_id;
+}
+const inOne = (db, g, me) => db.coalitionMembers.some((m) => m.game_id === g && m.user_id === me);
+const already = () => new Error('You are already in an alliance in this game: leave it first.');
+const membersOf = (db, c) => db.coalitionMembers.filter((m) => m.coalition_id === c);
+
+/** create_coalition(g, name, max, open) → id */
+export function createCoalition(db, g, me, name, max = null, open = true, cap = COALITION_MAX) {
+  prepAlliance(db);
+  const n = allianceSeat(db, g, me);
+  if (inOne(db, g, me)) throw already();
+  const nm = String(name ?? '').trim();
+  if (nm.length < 1 || nm.length > 30) throw new Error('Give the alliance a name of 1 to 30 characters.');
+  if (db.coalitions.some((c) => c.game_id === g && c.name.trim().toLowerCase() === nm.toLowerCase())) throw new Error('An alliance with that name already exists in this game.');
+  const c = { id: newId(), game_id: g, name: nm, max_members: Math.max(2, Math.min(Number(max) || cap, cap)), open: open !== false, created_by: me, created_at: new Date().toISOString() };
+  db.coalitions.push(c);
+  db.coalitionMembers.push({ coalition_id: c.id, game_id: g, user_id: me, nation_id: n });
+  return c.id;
+}
+
+export function joinCoalition(db, c, me) {
+  prepAlliance(db);
+  const co = db.coalitions.find((x) => x.id === c);
+  if (!co) throw new Error('No such alliance.');
+  const n = allianceSeat(db, co.game_id, me);
+  if (inOne(db, co.game_id, me)) throw already();
+  if (!co.open && !db.coalitionInvites.some((i) => i.coalition_id === c && i.user_id === me)) throw new Error('This alliance is invitation only.');
+  if (membersOf(db, c).length >= co.max_members) throw new Error(`This alliance is full (${co.max_members} members).`);
+  db.coalitionMembers.push({ coalition_id: c, game_id: co.game_id, user_id: me, nation_id: n });
+  db.coalitionInvites = db.coalitionInvites.filter((i) => !(i.coalition_id === c && i.user_id === me));
+}
+
+export function joinRandomCoalition(db, g, me, rnd = Math.random) {
+  prepAlliance(db);
+  allianceSeat(db, g, me);
+  if (inOne(db, g, me)) throw already();
+  const open = db.coalitions.filter((c) => c.game_id === g && c.open && membersOf(db, c.id).length < c.max_members);
+  if (!open.length) throw new Error('No open alliance has room in this game: create one.');
+  const c = open[Math.floor(rnd() * open.length)].id;
+  joinCoalition(db, c, me);
+  return c;
+}
+
+export function leaveCoalition(db, g, me) {
+  prepAlliance(db);
+  const m = db.coalitionMembers.find((x) => x.game_id === g && x.user_id === me);
+  if (!m) throw new Error('You are not in an alliance in this game.');
+  db.coalitionMembers = db.coalitionMembers.filter((x) => x !== m);
+  if (!membersOf(db, m.coalition_id).length) db.coalitions = db.coalitions.filter((c) => c.id !== m.coalition_id);
+}
+
+/** Leaving a game leaves its alliance (the SQL trigger on game_players). */
+export function dropFromAlliances(db, g, user) {
+  prepAlliance(db);
+  const mine = new Set(db.coalitions.filter((c) => c.game_id === g).map((c) => c.id));
+  db.coalitionMembers = db.coalitionMembers.filter((m) => !(m.game_id === g && m.user_id === user));
+  db.coalitionInvites = db.coalitionInvites.filter((i) => !(mine.has(i.coalition_id) && i.user_id === user));
+  db.coalitions = db.coalitions.filter((c) => c.game_id !== g || membersOf(db, c.id).length);
+}
+
+export function inviteToCoalition(db, c, me, nation) {
+  prepAlliance(db);
+  const co = db.coalitions.find((x) => x.id === c);
+  if (!co) throw new Error('No such alliance.');
+  allianceSeat(db, co.game_id, me);
+  if (!membersOf(db, c).some((m) => m.user_id === me)) throw new Error('Only members can invite.');
+  const target = db.players.find((p) => p.game_id === co.game_id && p.nation_id === nation);
+  if (!target) throw new Error('They are not a player in this game.');
+  if (membersOf(db, c).some((m) => m.user_id === target.user_id)) throw new Error('They are already in this alliance.');
+  if (!db.coalitionInvites.some((i) => i.coalition_id === c && i.user_id === target.user_id)) db.coalitionInvites.push({ coalition_id: c, user_id: target.user_id, invited_by: me });
+}
+
+/** game_coalitions(g) */
+export function gameCoalitions(db, g, me) {
+  prepAlliance(db);
+  if (!seatOf(db, g, me)) return [];
+  return db.coalitions.filter((c) => c.game_id === g).map((c) => ({
+    id: c.id, name: c.name, max_members: c.max_members, open: c.open,
+    nations: membersOf(db, c.id).map((m) => m.nation_id).sort((a, b) => a - b),
+    mine: membersOf(db, c.id).some((m) => m.user_id === me),
+    invited: db.coalitionInvites.some((i) => i.coalition_id === c.id && i.user_id === me),
+  }));
+}
+
+/** friend_request(name) → 'requested' | 'accepted' */
+export function friendRequest(db, me, name) {
+  prepAlliance(db);
+  const want = String(name ?? '').trim().toLowerCase();
+  const hits = Object.entries(db.names).filter(([, n]) => String(n).trim().toLowerCase() === want).map(([u]) => u);
+  if (!hits.length) throw new Error('No player with that name.');
+  if (hits.length > 1) throw new Error('Several players share that name: ask them to change theirs.');
+  const other = hits[0];
+  if (other === me) throw new Error('That is you.');
+  const f = db.friendships;
+  if (f.some((x) => (x.requester === me && x.addressee === other) || (x.requester === other && x.addressee === me && x.status === 'accepted'))) throw new Error('Already asked or already friends.');
+  const theirs = f.find((x) => x.requester === other && x.addressee === me);
+  if (theirs) { theirs.status = 'accepted'; return 'accepted'; }
+  f.push({ requester: me, addressee: other, status: 'pending', created_at: new Date().toISOString() });
+  return 'requested';
+}
+
+export function friendAnswer(db, me, other, accept) {
+  prepAlliance(db);
+  const r = db.friendships.find((x) => x.requester === other && x.addressee === me && x.status === 'pending');
+  if (!r) throw new Error('No such friend request.');
+  if (accept) r.status = 'accepted'; else db.friendships = db.friendships.filter((x) => x !== r);
+}
+
+export function unfriend(db, me, other) {
+  prepAlliance(db);
+  db.friendships = db.friendships.filter((x) => !((x.requester === me && x.addressee === other) || (x.requester === other && x.addressee === me)));
+}
+
+/** my_friends() */
+export function myFriends(db, me) {
+  prepAlliance(db);
+  const order = { friend: 0, incoming: 1, outgoing: 2 };
+  return db.friendships.filter((f) => f.requester === me || f.addressee === me).map((f) => {
+    const other = f.requester === me ? f.addressee : f.requester;
+    const status = f.status === 'accepted' ? 'friend' : f.requester === me ? 'outgoing' : 'incoming';
+    const games = status !== 'friend' ? [] : db.players.filter((p) => p.user_id === other).map((p) => ({ p, g: db.games.find((x) => x.id === p.game_id) }))
+      .filter(({ g }) => g && ['open', 'running', 'paused'].includes(g.status)).map(({ p, g }) => ({ id: g.id, name: g.name, era: g.era, status: g.status, nation_id: p.nation_id }));
+    return { user_id: other, name: db.names[other] || 'Player', status, games };
+  }).sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
+}
+
+/** game_friends(g) → nation ids your friends play in g */
+export function gameFriends(db, g, me) {
+  prepAlliance(db);
+  if (!seatOf(db, g, me)) return [];
+  const friends = new Set(db.friendships.filter((f) => f.status === 'accepted' && (f.requester === me || f.addressee === me)).map((f) => (f.requester === me ? f.addressee : f.requester)));
+  return db.players.filter((p) => p.game_id === g && friends.has(p.user_id)).map((p) => p.nation_id).sort((a, b) => a - b);
+}

@@ -7,6 +7,9 @@ author) and the SVG itself, into a cache directory (default
 Commons rate-limits bursts. Run before tools/build-flags.mjs:
 
     python3 tools/fetch-commons-flags.py [cache-dir]
+
+Set FLAG_ERAS=napoleon,empires to fetch only the files those eras use (with
+`node tools/build-flags.mjs --only napoleon,empires`).
 """
 import hashlib, html, json, os, re, subprocess, sys, time, urllib.parse
 
@@ -18,7 +21,9 @@ os.makedirs(CACHE, exist_ok=True)
 titles = json.loads(subprocess.check_output(['node', '-e', '''
 import("%s/tools/flag-sources.mjs").then(({ FLAG_SOURCES, COLONY_FLAGS }) => {
   const t = new Set();
-  for (const era of [...Object.values(FLAG_SOURCES), ...Object.values(COLONY_FLAGS)]) for (const v of Object.values(era)) {
+  const only = (process.env.FLAG_ERAS || '').split(',').filter(Boolean);
+  const pick = (table) => Object.entries(table).filter(([e]) => !only.length || only.includes(e)).map(([, v]) => v);
+  for (const era of [...pick(FLAG_SOURCES), ...pick(COLONY_FLAGS)]) for (const v of Object.values(era)) {
     for (const spec of [v].flat()) {
       const s = spec.replace(/^(col|ens):/, '');
       if (s.startsWith('wc:')) t.add(s.slice(3));

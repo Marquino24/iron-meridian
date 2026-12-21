@@ -14,13 +14,56 @@ Every era has its own tree: three branches (Military, Economy, Infrastructure), 
 
 | Era | Signature techs |
 |---|---|
+| Alexander the Great | **Sarissa Phalanx** (Military II): Phalanx: infantry take 30% less damage from mobile units; Phalanx level 3 (+30% attack, defense, HP)<br>**Hammer and Anvil** (Military III): Companion charge: mobile units attack 20% harder when you attack; Companion Cavalry level 3 (+30% attack, defense, HP)<br>**Bematists** (Infrastructure II): Forced marches: armies move 30% faster across plains |
 | Roman Empire | **Testudo Formation** (Military II): Testudo: infantry take 30% less damage from ranged units; +5% defense<br>**Pax Romana** (Economy IV): Conquered land integrates 50% faster; Conquered provinces never revolt<br>**Viae Militares** (Infrastructure II): Armies move 40% faster through provinces with Roads<br>**Valetudinaria** (Infrastructure III): Armies recover strength 100% faster on your land |
+| Viking Age | **Coastal Raids** (Military II): Raids: armies attacking straight from the sea hit 30% harder; Longship level 2 (+15% attack, defense, HP)<br>**Plunder** (Economy II): Plunder: each province you take pays 60 gold (×3 a city, ×5 a capital)<br>**Square Sails** (Infrastructure II): Longships: armies at sea move 40% faster |
 | Medieval | **Feudal Levy** (Military II): Homeland levies rise 50% sooner and bring one more unit; Recruitment 10% faster<br>**Siege Engines** (Military III): Longbowmen level 3 (+30% attack, defense, HP); Cities and capitals fall to your sieges 40% faster<br>**Crusading Zeal** (Military IV): War exhaustion 40% lower; +10% Men-at-arms attack<br>**Concentric Castles** (Infrastructure III): Your fortifications give 50% more defense |
+| Mongol Empire | **Mounted Archery** (Military II): Horse archers: mobile units deal 25% more damage to infantry<br>**Submit or Perish** (Military IV): Terror: nations at war with you tire of it 40% sooner; +10% Crossbowmen attack<br>**The Yam** (Infrastructure II): Yam relay: armies move 35% faster through land you conquered |
+| Age of Discovery | **Tercios** (Military II): Pike and shot: ranged units take 30% less damage from mobile units<br>**Trading Companies** (Economy II): Trading companies: +15% money while at peace with everyone<br>**Astrolabe and Charts** (Infrastructure II): Caravels: fleets sail 35% faster |
+| Napoleonic Wars | **Corps d'Armée** (Military III): Corps system: armies with infantry, cavalry and artillery attack 15% harder<br>**Levée en Masse** (Economy II): Conscription: +30% manpower while at war<br>**Living off the Land** (Infrastructure II): Living off the land: armies recover strength on enemy ground at 50% of the home rate |
+| Age of Empires | **Maxim Gun** (Military II): Maxim guns: defending infantry deal 25% more damage<br>**Armor Plate** (Military II): Armor plate: ships take 30% less damage; Ironclad level 2 (+15% attack, defense, HP)<br>**Electric Power** (Economy III): Second Industrial Revolution: buildings produce 25% more |
 | World War I | **Trench Systems** (Military II): Entrenchment: armies defending your own land +25% defense; Fortifications level III unlocked<br>**Aerial Reconnaissance** (Military II): +25% attack in the first day of every battle<br>**Chemical Warfare** (Military III): Enemy terrain and fortification bonus cut by 40% when you attack<br>**Strategic Railways** (Infrastructure II): Armies move 30% faster through your own provinces |
 | World War II | **Fleet Carriers** (Military III): Destroyer level 3 (+30% attack, defense, HP); Carrier escort: your armies at sea lose 50% less defense<br>**Blitzkrieg Doctrine** (Military IV): Blitzkrieg: 35% faster through and occupying enemy land<br>**Radar** (Economy II): Enemy landings on your coast attack 50% weaker; +5% defense |
 | Cold War | **Airmobile Infantry** (Military II): Mech Infantry level 3 (+30% attack, defense, HP); Air assault: rough terrain slows your armies 50% less<br>**Air Interdiction** (Military III): Air interdiction: enemy armies move 40% slower in your land<br>**Nuclear Deterrent** (Economy IV): Deterrent: nations without one need 60% more strength to attack you |
 | Modern | **Precision Strikes** (Military III): Rocket Artillery level 3 (+30% attack, defense, HP); Precision strikes: conquered land starts 15% more integrated<br>**Drone Swarms** (Military III): Drones: enemies occupying your homeland take 50% longer<br>**AI Research** (Economy III): +1 research slot; Research 20% faster<br>**Cyber Warfare** (Infrastructure IV): Cyber warfare: nations at war with you earn 20% less money; +15% money |
 | Fictional World | **Bastion Lines** (Military II): Fortifications level III unlocked; Entrenchment: armies defending your own land +20% defense<br>**Siege Doctrine** (Military III): Rocket Artillery level 3 (+30% attack, defense, HP); Cities and capitals fall to your sieges 35% faster<br>**Lightning War** (Military IV): Blitzkrieg: 30% faster through and occupying enemy land<br>**Doomsday Deterrent** (Economy IV): Deterrent: nations without one need 50% more strength to attack you<br>**Arterial Roads** (Infrastructure II): Armies move 35% faster through provinces with Roads |
+
+## Alexander the Great (323 BC)
+
+26 techs: Military 9 techs to tier III, Economy 9 techs to tier IV, Infrastructure 8 techs to tier III.
+
+Cost and time per tier: tier I: 410 Gold, 120 Grain, 80 Iron, 154 h (3 min at 1×); tier II: 1530 Gold, 410 Grain, 310 Iron, 554 h (9 min at 1×); tier III: 4080 Gold, 1020 Grain, 820 Iron, 1293 h (22 min at 1×); tier IV: 6120 Gold, 1530 Grain, 1220 Iron, 1949 h (32 min at 1×).
+
+Old saves: 27 of 28 old techs carry over; refunded: e9.
+
+| Branch | Tier | Tech | Effects | Requires | AI tag |
+|---|---|---|---|---|---|
+| Military | I | Bronze Panoply | Phalanx level 2 (+15% attack, defense, HP) | — | attack |
+| Military | I | Thessalian Horse | Gymnasium level III unlocked | — | grow |
+| Military | I | Rhodian Slingers | Peltasts level 2 (+15% attack, defense, HP) | — | attack |
+| Military | II | ★ **Sarissa Phalanx** | ★ Phalanx: infantry take 30% less damage from mobile units; Phalanx level 3 (+30% attack, defense, HP) | Bronze Panoply | defend |
+| Military | II | Hetairoi | Companion Cavalry level 2 (+15% attack, defense, HP) | Thessalian Horse | attack |
+| Military | II | Bronze Rams | Trireme level 2 (+15% attack, defense, HP) | Ship Sheds | attack |
+| Military | III | ★ **Hammer and Anvil** | ★ Companion charge: mobile units attack 20% harder when you attack; Companion Cavalry level 3 (+30% attack, defense, HP) | Hetairoi | attack |
+| Military | III | Torsion Catapults | Peltasts level 3 (+30% attack, defense, HP) | Rhodian Slingers, Sarissa Phalanx | attack |
+| Military | III | Polyremes | Trireme level 3 (+30% attack, defense, HP) | Bronze Rams | attack |
+| Economy | I | Royal Estates | Estates level III unlocked; +10% grain | — | grow |
+| Economy | I | Royal Archives | +1 research slot | — | grow |
+| Economy | I | Pangaion Mines | Iron Mine level III unlocked; +10% iron | — | grow |
+| Economy | II | Attic Drachma | +15% gold | Royal Archives | grow |
+| Economy | II | Satrapies | Conquered land integrates 30% faster; +15% manpower | Royal Estates | hold |
+| Economy | II | Persian Treasury | +10% gold; +10% iron | Pangaion Mines | grow |
+| Economy | III | Library of Alexandria | +1 research slot; +15% gold | Attic Drachma | grow |
+| Economy | III | New Poleis | +15% grain; +15% manpower; Conquered land integrates 20% faster | Satrapies | hold |
+| Economy | IV | Hellenistic Oikoumene | +10% all production; Conquered land integrates 30% faster | Library of Alexandria, New Poleis | hold |
+| Infrastructure | I | Light Baggage Train | +10% movement speed | — | grow |
+| Infrastructure | I | Royal Road | Royal Roads level III unlocked | — | grow |
+| Infrastructure | I | Ship Sheds | Harbor level III unlocked | — | grow |
+| Infrastructure | II | ★ **Bematists** | ★ Forced marches: armies move 30% faster across plains | Light Baggage Train | attack |
+| Infrastructure | II | Siege Engineers | Construction 20% faster; Walls level III unlocked | Royal Road | defend |
+| Infrastructure | II | Supply Depots | Recruitment 15% faster | Light Baggage Train | grow |
+| Infrastructure | III | Hellenistic Walls | +10% defense; Construction 20% cheaper | Siege Engineers | defend |
+| Infrastructure | III | The Pharos | +15% movement speed; +5% all production | Bematists, Supply Depots | grow |
 
 ## Roman Empire (AD 117)
 
@@ -64,6 +107,43 @@ Old saves: 28 of 28 old techs carry over.
 | Infrastructure | III | Cursus Publicus | +10% movement speed | Viae Militares | grow |
 | Infrastructure | IV | Imperial Road Network | +15% movement speed; +10% all production | Standardized Bricks, Cursus Publicus | grow |
 
+## Viking Age (1000)
+
+26 techs: Military 10 techs to tier III, Economy 8 techs to tier III, Infrastructure 8 techs to tier III.
+
+Cost and time per tier: tier I: 450 Gold, 130 Grain, 90 Iron, 167 h (3 min at 1×); tier II: 1680 Gold, 450 Grain, 340 Iron, 602 h (10 min at 1×); tier III: 4470 Gold, 1120 Grain, 890 Iron, 1406 h (23 min at 1×).
+
+Old saves: 26 of 28 old techs carry over; refunded: e4, e8.
+
+| Branch | Tier | Tech | Effects | Requires | AI tag |
+|---|---|---|---|---|---|
+| Military | I | Ring Mail | Huscarls level 2 (+15% attack, defense, HP) | — | attack |
+| Military | I | Horse Thegns | Mead Hall level III unlocked | — | grow |
+| Military | I | Yew Bows | Archers level 2 (+15% attack, defense, HP) | — | attack |
+| Military | II | Huscarls | Huscarls level 3 (+30% attack, defense, HP) | Ring Mail | attack |
+| Military | II | Shield Wall | +10% defense | Ring Mail | defend |
+| Military | II | ★ **Coastal Raids** | ★ Raids: armies attacking straight from the sea hit 30% harder; Longship level 2 (+15% attack, defense, HP) | Clinker Keels | attack |
+| Military | II | Mounted Raiders | Mounted Warriors level 2 (+15% attack, defense, HP) | Horse Thegns | attack |
+| Military | III | Berserkers | +15% Huscarls attack; Archers level 3 (+30% attack, defense, HP) | Huscarls | attack |
+| Military | III | Varangian Guard | Mounted Warriors level 3 (+30% attack, defense, HP) | Mounted Raiders | attack |
+| Military | III | Dragon Ships | Longship level 3 (+30% attack, defense, HP) | Coastal Raids | attack |
+| Economy | I | Steadings | Homesteads level III unlocked; +10% grain | — | grow |
+| Economy | I | Runestones | +1 research slot | — | grow |
+| Economy | I | Bog Iron | Bog Iron level III unlocked; +10% iron | — | grow |
+| Economy | II | Arab Silver | +15% gold | Runestones | grow |
+| Economy | II | ★ **Plunder** | ★ Plunder: each province you take pays 60 gold (×3 a city, ×5 a capital) | Runestones | attack |
+| Economy | II | Danelaw | Conquered land integrates 30% faster; +15% manpower | Steadings | hold |
+| Economy | III | The Thing Assemblies | +1 research slot; +15% gold | Danelaw, Arab Silver | grow |
+| Economy | III | Master Smiths | +15% iron; +10% grain | Bog Iron | grow |
+| Infrastructure | I | River Portages | +10% movement speed | — | grow |
+| Infrastructure | I | Timber Trackways | Trackways level III unlocked | — | grow |
+| Infrastructure | I | Clinker Keels | Longship Harbor level III unlocked | — | grow |
+| Infrastructure | II | Ring Fortresses | Ringfort level III unlocked; Construction 20% faster | Timber Trackways | defend |
+| Infrastructure | II | ★ **Square Sails** | ★ Longships: armies at sea move 40% faster | Clinker Keels | attack |
+| Infrastructure | II | Trade Towns | Recruitment 15% faster | River Portages | grow |
+| Infrastructure | III | Saga Halls | Construction 20% cheaper | Ring Fortresses | grow |
+| Infrastructure | III | Varangian Route | +15% movement speed; +10% all production | Trade Towns, Square Sails | grow |
+
 ## Medieval (1200)
 
 30 techs: Military 11 techs to tier IV, Economy 9 techs to tier III, Infrastructure 10 techs to tier III.
@@ -104,6 +184,153 @@ Old saves: 27 of 28 old techs carry over; refunded: i5.
 | Infrastructure | III | ★ **Concentric Castles** | ★ Your fortifications give 50% more defense | Castles | defend |
 | Infrastructure | III | Brick Kilns | Construction 20% cheaper | Master Masons | grow |
 | Infrastructure | III | Trade Fair Network | +15% movement speed; +10% all production | King's Highways | grow |
+
+## Mongol Empire (1279)
+
+25 techs: Military 11 techs to tier IV, Economy 6 techs to tier III, Infrastructure 8 techs to tier III.
+
+Cost and time per tier: tier I: 440 Gold, 130 Grain, 90 Iron, 166 h (3 min at 1×); tier II: 1660 Gold, 440 Grain, 330 Iron, 599 h (10 min at 1×); tier III: 4420 Gold, 1110 Grain, 880 Iron, 1397 h (23 min at 1×); tier IV: 6640 Gold, 1660 Grain, 1330 Iron, 2106 h (35 min at 1×).
+
+Old saves: 25 of 28 old techs carry over; refunded: e4, e8, e9.
+
+| Branch | Tier | Tech | Effects | Requires | AI tag |
+|---|---|---|---|---|---|
+| Military | I | Lamellar Armor | Spearmen level 2 (+15% attack, defense, HP) | — | attack |
+| Military | I | Remount Herds | Garrison level III unlocked | — | grow |
+| Military | I | Composite Bows | Crossbowmen level 2 (+15% attack, defense, HP) | — | attack |
+| Military | II | Tumens | Horse Archers level 2 (+15% attack, defense, HP) | Remount Herds | attack |
+| Military | II | ★ **Mounted Archery** | ★ Horse archers: mobile units deal 25% more damage to infantry | Composite Bows, Remount Herds | attack |
+| Military | II | Keshig Guard | Spearmen level 3 (+30% attack, defense, HP) | Lamellar Armor | attack |
+| Military | II | Song Shipwrights | War Junk level 2 (+15% attack, defense, HP) | River Shipyards | attack |
+| Military | III | Feigned Retreat | Horse Archers level 3 (+30% attack, defense, HP); +10% Horse Archers attack | Tumens | attack |
+| Military | III | Counterweight Trebuchets | Crossbowmen level 3 (+30% attack, defense, HP) | Mounted Archery, Keshig Guard | attack |
+| Military | III | Invasion Fleets | War Junk level 3 (+30% attack, defense, HP) | Song Shipwrights | attack |
+| Military | IV | ★ **Submit or Perish** | ★ Terror: nations at war with you tire of it 40% sooner; +10% Crossbowmen attack | Feigned Retreat, Counterweight Trebuchets | attack |
+| Economy | I | Steppe Pastures | Pastures level III unlocked; +10% grain | — | grow |
+| Economy | I | Imperial Census | +1 research slot | — | grow |
+| Economy | I | Captive Artisans | Iron Mine level III unlocked; +10% iron | — | grow |
+| Economy | II | Paiza Tablets | +15% gold | Imperial Census | grow |
+| Economy | II | The Yasa | Conquered land integrates 35% faster; +15% manpower | Steppe Pastures | hold |
+| Economy | III | Paper Money | +1 research slot; +15% gold; +10% iron | Paiza Tablets, Captive Artisans | grow |
+| Infrastructure | I | Ger Camps | +10% movement speed | — | grow |
+| Infrastructure | I | Post Stations | Yam Stations level III unlocked | — | grow |
+| Infrastructure | I | River Shipyards | Harbor level III unlocked | — | grow |
+| Infrastructure | II | ★ **The Yam** | ★ Yam relay: armies move 35% faster through land you conquered | Post Stations | attack |
+| Infrastructure | II | Chinese Sappers | Fortress level III unlocked; Construction 20% faster | Post Stations | defend |
+| Infrastructure | II | Traveling Herds | Recruitment 15% faster | Ger Camps | grow |
+| Infrastructure | III | Pax Mongolica | +15% movement speed; +10% all production | The Yam, Traveling Herds | grow |
+| Infrastructure | III | Persian Masons | Construction 20% cheaper; +10% defense | Chinese Sappers | defend |
+
+## Age of Discovery (1492)
+
+26 techs: Military 9 techs to tier III, Economy 10 techs to tier IV, Infrastructure 7 techs to tier III.
+
+Cost and time per tier: tier I: 410 Gold, 120 Grain, 80 Iron, 154 h (3 min at 1×); tier II: 1530 Gold, 410 Grain, 310 Iron, 554 h (9 min at 1×); tier III: 4080 Gold, 1020 Grain, 820 Iron, 1293 h (22 min at 1×); tier IV: 6120 Gold, 1530 Grain, 1220 Iron, 1949 h (32 min at 1×).
+
+Old saves: 28 of 28 old techs carry over.
+
+| Branch | Tier | Tech | Effects | Requires | AI tag |
+|---|---|---|---|---|---|
+| Military | I | Halberds | Pikemen level 2 (+15% attack, defense, HP) | — | attack |
+| Military | I | Royal Stables | Armory level III unlocked | — | grow |
+| Military | I | Arquebus | Arquebusiers level 2 (+15% attack, defense, HP) | — | attack |
+| Military | II | ★ **Tercios** | ★ Pike and shot: ranged units take 30% less damage from mobile units | Halberds, Arquebus | defend |
+| Military | II | Landsknechts | Pikemen level 3 (+30% attack, defense, HP) | Halberds | attack |
+| Military | II | Gendarmerie | Gendarmes level 2 (+15% attack, defense, HP) | Royal Stables | attack |
+| Military | III | Bronze Cannon | Arquebusiers level 3 (+30% attack, defense, HP) | Tercios | attack |
+| Military | III | Cuirassiers | Gendarmes level 3 (+30% attack, defense, HP) | Gendarmerie | attack |
+| Military | III | Broadside Guns | Caravel level 3 (+30% attack, defense, HP); +10% Caravel attack | Carvel Hulls | attack |
+| Economy | I | New World Crops | Plantations level III unlocked; +10% grain | — | grow |
+| Economy | I | Printing Press | +1 research slot | — | grow |
+| Economy | I | Silver Mines | Foundry level III unlocked; +10% iron | — | grow |
+| Economy | II | Double-Entry Bookkeeping | +15% gold | Printing Press | grow |
+| Economy | II | ★ **Trading Companies** | ★ Trading companies: +15% money while at peace with everyone | Printing Press | grow |
+| Economy | II | Viceroyalties | Conquered land integrates 30% faster; +15% manpower | New World Crops | hold |
+| Economy | III | Spice Trade | +20% gold | Trading Companies | grow |
+| Economy | III | Academies | +1 research slot; +15% grain | Double-Entry Bookkeeping, Viceroyalties | grow |
+| Economy | III | Bullion Fleets | +15% iron; +10% gold | Silver Mines | grow |
+| Economy | IV | The First Global Trade | +10% all production; Conquered land integrates 30% faster | Spice Trade, Academies | grow |
+| Infrastructure | I | Mule Trains | +10% movement speed | — | grow |
+| Infrastructure | I | Postal Routes | Roads level III unlocked | — | grow |
+| Infrastructure | I | Carvel Hulls | Shipyard level III unlocked; Caravel level 2 (+15% attack, defense, HP) | — | attack |
+| Infrastructure | II | ★ **Astrolabe and Charts** | ★ Caravels: fleets sail 35% faster | Carvel Hulls | attack |
+| Infrastructure | II | Trace Italienne | Star Fort level III unlocked; +10% defense | Postal Routes | defend |
+| Infrastructure | II | Arsenal Workshops | Recruitment 15% faster; Construction 20% faster | Mule Trains | grow |
+| Infrastructure | III | Renaissance Architects | Construction 20% cheaper | Trace Italienne | grow |
+
+## Napoleonic Wars (1800)
+
+26 techs: Military 10 techs to tier III, Economy 8 techs to tier III, Infrastructure 8 techs to tier III.
+
+Cost and time per tier: tier I: 450 Money, 130 Food, 90 Iron, 167 h (3 min at 1×); tier II: 1680 Money, 450 Food, 340 Iron, 602 h (10 min at 1×); tier III: 4470 Money, 1120 Food, 890 Iron, 1406 h (23 min at 1×).
+
+Old saves: 26 of 28 old techs carry over; refunded: e4, e8.
+
+| Branch | Tier | Tech | Effects | Requires | AI tag |
+|---|---|---|---|---|---|
+| Military | I | Flintlock Muskets | Line Infantry level 2 (+15% attack, defense, HP) | — | attack |
+| Military | I | Military Studs | Barracks level III unlocked | — | grow |
+| Military | I | Gribeauval System | Field Artillery level 2 (+15% attack, defense, HP) | — | attack |
+| Military | II | Attack Columns | Line Infantry level 3 (+30% attack, defense, HP); +10% Line Infantry attack | Flintlock Muskets | attack |
+| Military | II | Light Cavalry | Hussars level 2 (+15% attack, defense, HP) | Military Studs | attack |
+| Military | II | Horse Artillery | Field Artillery level 3 (+30% attack, defense, HP) | Gribeauval System | attack |
+| Military | II | Copper Sheathing | Ship of the Line level 2 (+15% attack, defense, HP) | Royal Dockyards | attack |
+| Military | III | ★ **Corps d'Armée** | ★ Corps system: armies with infantry, cavalry and artillery attack 15% harder | Attack Columns, Horse Artillery, Light Cavalry | attack |
+| Military | III | Heavy Cuirassiers | Hussars level 3 (+30% attack, defense, HP) | Light Cavalry | attack |
+| Military | III | Carronades | Ship of the Line level 3 (+30% attack, defense, HP) | Copper Sheathing | attack |
+| Economy | I | Enclosure | Farms level III unlocked; +10% food | — | grow |
+| Economy | I | War Ministries | +1 research slot | — | grow |
+| Economy | I | Coke Smelting | Foundry level III unlocked; +10% iron | — | grow |
+| Economy | II | ★ **Levée en Masse** | ★ Conscription: +30% manpower while at war | Enclosure | defend |
+| Economy | II | National Bank | +15% money | War Ministries | grow |
+| Economy | II | Civil Code | Conquered land integrates 35% faster | War Ministries | hold |
+| Economy | III | Metric System | +1 research slot; +15% money | National Bank | grow |
+| Economy | III | Spinning Mills | +15% iron; +15% manpower | Coke Smelting | grow |
+| Infrastructure | I | Divisional Columns | +10% movement speed | — | grow |
+| Infrastructure | I | Turnpike Roads | Turnpikes level III unlocked | — | grow |
+| Infrastructure | I | Royal Dockyards | Dockyard level III unlocked | — | grow |
+| Infrastructure | II | ★ **Living off the Land** | ★ Living off the land: armies recover strength on enemy ground at 50% of the home rate | Divisional Columns | attack |
+| Infrastructure | II | Semaphore Telegraph | Recruitment 15% faster | Turnpike Roads | grow |
+| Infrastructure | II | Vauban Fortresses | Fortress level III unlocked; +10% defense | Turnpike Roads | defend |
+| Infrastructure | III | Canned Rations | +15% movement speed; Construction 20% faster | Living off the Land, Semaphore Telegraph | grow |
+| Infrastructure | III | Canals | Construction 20% cheaper; +10% all production | Vauban Fortresses | grow |
+
+## Age of Empires (1880)
+
+26 techs: Military 10 techs to tier III, Economy 10 techs to tier IV, Infrastructure 6 techs to tier III.
+
+Cost and time per tier: tier I: 410 Money, 120 Food, 80 Steel, 154 h (3 min at 1×); tier II: 1530 Money, 410 Food, 310 Steel, 40 Oil, 554 h (9 min at 1×); tier III: 4080 Money, 1020 Food, 820 Steel, 120 Oil, 1293 h (22 min at 1×); tier IV: 6120 Money, 1530 Food, 1220 Steel, 180 Oil, 1949 h (32 min at 1×).
+
+Old saves: 27 of 28 old techs carry over; refunded: e4.
+
+| Branch | Tier | Tech | Effects | Requires | AI tag |
+|---|---|---|---|---|---|
+| Military | I | Bolt-Action Rifles | Riflemen level 2 (+15% attack, defense, HP) | — | attack |
+| Military | I | Cavalry Schools | Barracks level III unlocked | — | grow |
+| Military | I | Breech-Loaders | Breech-Loading Artillery level 2 (+15% attack, defense, HP) | — | attack |
+| Military | II | ★ **Maxim Gun** | ★ Maxim guns: defending infantry deal 25% more damage | Bolt-Action Rifles | defend |
+| Military | II | Prussian Drill | Riflemen level 3 (+30% attack, defense, HP) | Bolt-Action Rifles | attack |
+| Military | II | Lancer Regiments | Lancers level 2 (+15% attack, defense, HP) | Cavalry Schools | attack |
+| Military | II | ★ **Armor Plate** | ★ Armor plate: ships take 30% less damage; Ironclad level 2 (+15% attack, defense, HP) | Coaling Stations | defend |
+| Military | III | Quick-Firing Guns | Breech-Loading Artillery level 3 (+30% attack, defense, HP) | Breech-Loaders, Prussian Drill | attack |
+| Military | III | Mounted Infantry | Lancers level 3 (+30% attack, defense, HP) | Lancer Regiments | attack |
+| Military | III | Pre-Dreadnoughts | Ironclad level 3 (+30% attack, defense, HP) | Armor Plate | attack |
+| Economy | I | Guano Fertilizer | Farms level III unlocked; +10% food | — | grow |
+| Economy | I | Colonial Office | +1 research slot | — | grow |
+| Economy | I | Siemens Steel | Factory level III unlocked; +10% steel | — | grow |
+| Economy | II | Gold Standard | +15% money | Colonial Office | grow |
+| Economy | II | Kerosene Refining | Oil Well level III unlocked; Synthetic oil: +15% of your steel output | Siemens Steel | grow |
+| Economy | II | Protectorates | Conquered land integrates 35% faster; +15% manpower | Guano Fertilizer | hold |
+| Economy | III | ★ **Electric Power** | ★ Second Industrial Revolution: buildings produce 25% more | Kerosene Refining | grow |
+| Economy | III | Research Universities | +1 research slot; +15% money | Gold Standard | grow |
+| Economy | III | Industrial Chemistry | +15% steel; +15% food | Kerosene Refining, Protectorates | grow |
+| Economy | IV | Age of Empire | +10% all production; Conquered land integrates 30% faster | Electric Power, Research Universities | grow |
+| Infrastructure | I | Locomotives | +10% movement speed | — | grow |
+| Infrastructure | I | Trunk Railways | Railways level III unlocked | — | grow |
+| Infrastructure | I | Coaling Stations | Naval Station level III unlocked | — | grow |
+| Infrastructure | II | Telegraph Network | Recruitment 15% faster; Construction 20% faster | Trunk Railways | grow |
+| Infrastructure | II | Polygonal Forts | Fortifications level III unlocked; +10% defense | Trunk Railways | defend |
+| Infrastructure | III | Reinforced Concrete | Construction 20% cheaper; +15% movement speed | Telegraph Network | grow |
 
 ## World War I (1914)
 

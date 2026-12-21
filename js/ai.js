@@ -21,7 +21,6 @@
  */
 
 import { hashSeed } from './map.js';
-import { MAX_LEVEL } from './buildings.js';
 
 export const PERSONALITIES = {
   aggressive: { label: 'Aggressive', warRatio: 1.4, warChance: 0.3, military: 0.65, maxWars: 2, branches: ['mil', 'eco', 'inf'], fort: 0.1, expand: 0.4 },
@@ -50,13 +49,19 @@ export const DIFFICULTY = {
 /** Era leanings; everyone else is drawn at random (seeded by name). */
 const ERA_PERSONALITY = {
   rome: { 'Roman Empire': 'expansionist', 'Han Empire': 'expansionist', 'Parthian Empire': 'aggressive' },
+  alexander: { 'Empire of Alexander': 'expansionist', Qin: 'aggressive', 'Carthaginian Empire': 'balanced', 'Nanda Empire': 'defensive' },
+  viking: { 'North Sea Empire': 'aggressive', 'Ghaznavid Emirate': 'aggressive', 'Song Empire': 'defensive', 'Byzantine Empire': 'defensive', 'Fatimid Caliphate': 'expansionist' },
+  mongol: { 'Mongol Empire': 'aggressive', 'Mamluk Sultanate': 'defensive', 'Sultanate of Delhi': 'expansionist', 'Kamakura Shogunate': 'defensive' },
+  discovery: { 'Ottoman Empire': 'expansionist', 'Crown of Castile': 'expansionist', Portugal: 'expansionist', 'Ming Empire': 'defensive', 'Grand Duchy of Moscow': 'aggressive' },
+  napoleon: { 'French Republic': 'aggressive', 'United Kingdom of Great Britain': 'defensive', 'Russian Empire': 'expansionist', 'Habsburg Monarchy': 'balanced', 'Qing Empire': 'defensive' },
+  empires: { 'German Empire': 'aggressive', 'United Kingdom of Great Britain and Ireland': 'expansionist', 'French Republic': 'expansionist', 'Russian Empire': 'expansionist', 'United States of America': 'defensive' },
   medieval: { 'Mongol Empire': 'aggressive', 'Almohad Caliphate': 'expansionist', 'Holy Roman Empire': 'balanced', 'Byzantine Empire': 'defensive' },
   ww1: { 'German Empire': 'aggressive', 'Austro-Hungarian Empire': 'aggressive', 'Russian Empire': 'expansionist', 'United States': 'defensive' },
   ww2: { 'German Reich': 'aggressive', 'Empire of Japan': 'aggressive', 'Kingdom of Italy': 'aggressive', 'Soviet Union': 'expansionist', 'United States': 'defensive', 'United Kingdom': 'defensive', France: 'defensive' },
   coldwar: { 'Soviet Union': 'expansionist', 'United States': 'balanced' },
 };
 /** How warlike each era is overall (the 20th-century world wars more, the nuclear age less). */
-const ERA_WAR_RATE = { rome: 1.4, medieval: 1, ww1: 1.2, ww2: 1.2, coldwar: 0.6, modern: 0.4, fictional: 2 };
+const ERA_WAR_RATE = { alexander: 1.5, rome: 1.4, viking: 1.3, medieval: 1, mongol: 1.4, discovery: 1.1, napoleon: 1.3, empires: 0.9, ww1: 1.2, ww2: 1.2, coldwar: 0.6, modern: 0.4, fictional: 2 };
 const RANDOM_MIX = [['aggressive', 0.15], ['balanced', 0.4], ['defensive', 0.35], ['expansionist', 0.1]];
 
 const MIN_ATTACK_UNITS = 3;
@@ -294,7 +299,7 @@ export class AI {
   }
 
   // Buildings: at most two new constructions per think, keeping a reserve.
-  doBuildings({ n, P, cities, border, enemies }) {
+  doBuildings({ n, P, cities, border, enemies, mine }) {
     const B = this.sim.buildings, E = this.sim.economy;
     const stock = E.get(n), inc = E.income(n).perDay;
     const free = cities.filter((p) => !B.construction.has(p.id));
@@ -302,6 +307,8 @@ export class AI {
     const wants = [];
     const days = (k) => (inc[k] > 0 ? stock[k] / inc[k] : 99);
     const foodShort = days('food') < 6;
+    // Normal games: up to III. Ultra Sandbox: the computer builds on to V (players can go further).
+    const MAX_LEVEL = Math.min(B.maxLevel(), 5);
     for (const p of free) {
       const lv = B.of(p.id);
       const atBorder = border.has(p.id);
@@ -313,6 +320,17 @@ export class AI {
       if (p.seaNeighbors.length && !lv.port && !cities.some((c) => B.level(c.id, 'port') > 0)) wants.push([p.id, 'port', 4]);
       if (atBorder && (enemies.length || P.fort >= 0.5) && lv.fort < MAX_LEVEL) wants.push([p.id, 'fort', 2 + P.fort * 4]);
       if (p.isCapital && lv.roads < 2) wants.push([p.id, 'roads', 1]);
+    }
+    // Territories (step 16): forts on a threatened border, farms when food runs short, mines in the mountains.
+    const TMAX = B.territoryMaxLevel ? Math.min(B.territoryMaxLevel(), 3) : 0;
+    let tw = 0;
+    for (const p of mine ?? []) {
+      if (tw >= 6 || p.isCity || B.construction.has(p.id)) continue;
+      const lv = B.of(p.id);
+      const edge = p.neighbors.some((q) => { const o = this.state.provinces[q].owner; return o >= 0 && o !== n && enemies.includes(o); });
+      if (edge && lv.fort < TMAX) { wants.push([p.id, 'fort', 1.5 + P.fort * 2]); tw++; }
+      else if (foodShort && lv.farm < TMAX) { wants.push([p.id, 'farm', 2.5]); tw++; }
+      else if (p.terrain === 'mountains' && lv.mine < TMAX && days('steel') < 20) { wants.push([p.id, 'mine', 1]); tw++; }
     }
     if (this.sim.economy.set.industrial) {
       for (const p of this.state.provinces) if (p.owner === n && p.oil && !B.construction.has(p.id) && B.level(p.id, 'oilwell') < MAX_LEVEL) wants.push([p.id, 'oilwell', days('oil') < 10 ? 5 : 1.5]);
@@ -724,7 +742,8 @@ export class AI {
     for (const a of this.sim.armies.list.values()) if (a.nation === n) units += a.units.length;
     // A losing war score wears a nation down faster.
     const score = this.sim.combat.warScore(n, other);
-    return (days / 365 + 1.5 * lost / Math.max(1, lost + units) + Math.max(0, -score) / 150) * (1 - this.sim.research.fx(n, 'zeal') / 100);
+    // Zeal lowers your own exhaustion; an enemy's terror (Mongols) raises it.
+    return (days / 365 + 1.5 * lost / Math.max(1, lost + units) + Math.max(0, -score) / 150) * (1 - this.sim.research.fx(n, 'zeal') / 100) * (1 + this.sim.research.fx(other, 'terror') / 100);
   }
 
   /**

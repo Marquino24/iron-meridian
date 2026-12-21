@@ -5,10 +5,10 @@
  * stats, and Main Menu / Keep Playing.
  */
 
-import { esc, fmtNum } from './ui-kit.js';
+import { esc, fmtNum, gameYear, MONTHS3 } from './ui-kit.js';
 import { drawFlag } from './flags.js';
 import { svgIcon } from './icons.js';
-import { VICTORY_MODES, POINTS_SHARE, CAPITAL_POINTS } from './victory.js';
+import { VICTORY_MODES, POINTS_SHARE, CAPITAL_POINTS, START_LEAD } from './victory.js';
 
 const DAY = 864e5;
 
@@ -75,8 +75,13 @@ export class VictoryUI {
     let note = '';
     if (map) {
       let total = 0;
-      for (const p of map.provinces) if (p.isCity) total += p.isCapital ? CAPITAL_POINTS : 1;
-      const target = Math.max(10, Math.ceil(total * POINTS_SHARE));
+      const held = new Map();
+      for (const p of map.provinces) if (p.isCity) {
+        const v = p.isCapital ? CAPITAL_POINTS : 1;
+        total += v;
+        if (p.owner >= 0) held.set(p.owner, (held.get(p.owner) ?? 0) + v);
+      }
+      const target = Math.max(10, Math.ceil(total * POINTS_SHARE), Math.ceil(Math.max(0, ...held.values()) * START_LEAD));
       note = mode === 'points' ? `First to <b>${target}</b> points wins (city 1, capital ${CAPITAL_POINTS}; ${total} on this map).`
         : mode === 'domination' ? `Control <b>40%</b> of the world: ${Math.ceil(map.provinces.length * 0.4)} of ${map.provinces.length} provinces.`
           : 'No win condition: play as long as you like.';
@@ -187,7 +192,7 @@ function chart(series, st) {
   const y = (v) => H - 20 - (v / max) * (H - 34);
   const pts = series.map((s) => `${x(s.t).toFixed(1)},${y(s.provinces).toFixed(1)}`).join(' ');
   const area = `${x(t0)},${y(0)} ${pts} ${x(t1)},${y(0)}`;
-  const fmt = (t) => new Date(t).toISOString().slice(0, 7);
+  const fmt = (t) => { const d = new Date(t); return `${MONTHS3[d.getUTCMonth()]} ${gameYear(d.getUTCFullYear())}`; };
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Provinces over time">
     <line x1="${P}" y1="${y(0)}" x2="${W - 8}" y2="${y(0)}" class="axis"/>
     <line x1="${P}" y1="${y(max)}" x2="${W - 8}" y2="${y(max)}" class="grid"/>

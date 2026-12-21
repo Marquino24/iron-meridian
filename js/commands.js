@@ -108,6 +108,8 @@ export const KINDS = {
   },
   // --- Research ---------------------------------------------------------------------------
   'research.start': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => result(sim.research.start(nation, p.tech)) },
+  // Ultra Sandbox (step 16): buy one more level for a unit role.
+  'research.ultra': { valid: (p) => ['inf', 'mob', 'rng', 'nav'].includes(p.role), run: ({ sim, nation }, p) => result(sim.research.buyUltra(nation, p.role)) },
   'research.queue': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => result(sim.research.enqueue(nation, p.tech)) },
   'research.dequeue': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => (sim.research.dequeue(nation, p.tech), done()) },
   'research.cancel': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => (sim.research.cancel(nation, p.tech), done()) },
@@ -116,6 +118,7 @@ export const KINDS = {
     valid: (p) => int(p.target),
     run: ({ state, sim, nation }, p) => {
       if (p.target === nation || !state.getNation(p.target)) return fail('No such nation.');
+      if (sim.diplomacy?.sameCoalition?.(nation, p.target)) return fail('They are in your alliance group: leave it first.');
       return (sim.diplomacy ?? sim.combat).declareWar(nation, p.target) ? done() : fail('You can\'t declare war on them right now.');
     },
   },
@@ -138,7 +141,10 @@ export const KINDS = {
   },
   'treaty.cancel': {
     valid: (p) => int(p.nation) && str(p.type),
-    run: ({ sim, nation }, p) => (sim.diplomacy.cancel(nation, p.nation, p.type), done()),
+    run: ({ sim, nation }, p) => {
+      if (p.type === 'alliance' && sim.diplomacy.sameCoalition?.(nation, p.nation)) return fail('You share an alliance group: leave it in the lobby to end this.');
+      return (sim.diplomacy.cancel(nation, p.nation, p.type), done());
+    },
   },
   'war.ask-join': {
     valid: (p) => int(p.nation) && int(p.target),

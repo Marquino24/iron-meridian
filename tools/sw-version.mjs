@@ -22,7 +22,7 @@ export function shellFiles() {
     'assets/icons/maskable-192.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png',
   ];
 }
-export const dataFiles = () => [...list('data/eras', /\.json$/), ...list('assets', /\.(webp|png|jpg)$/)];
+export const dataFiles = () => [...list('data/eras', /\.json$/), ...list('assets', /\.(webp|png|jpg)$/), ...list('assets/images', /\.webp$/)];
 
 function hash(files) {
   const h = createHash('sha256');

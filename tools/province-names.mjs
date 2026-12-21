@@ -46,7 +46,15 @@ export const NAME_SOURCES = {
   pleiadesNames: { file: 'pleiades-names-latest.csv.gz', url: 'https://atlantides.org/downloads/pleiades/dumps/pleiades-names-latest.csv.gz' },
 };
 
-const YEAR = { rome: 117, medieval: 1200, ww1: 1914, ww2: 1938, coldwar: 1960 };
+const YEAR = { alexander: -323, rome: 117, viking: 1000, medieval: 1200, mongol: 1279, discovery: 1492, napoleon: 1800, empires: 1880, ww1: 1914, ww2: 1938, coldwar: 1960 };
+/**
+ * How each era names its provinces (step 16 adds six eras):
+ *   pleiades  ancient gazetteer names (Rome: Latin, Roman period; Alexander: Greek, Hellenistic)
+ *   medieval  Natural Earth towns in the long-settled zones of Afro-Eurasia, medieval spellings
+ *   modern    Natural Earth towns that existed in the era's year, with era renames
+ */
+const MODE = { alexander: 'pleiades', rome: 'pleiades', viking: 'medieval', medieval: 'medieval', mongol: 'medieval', discovery: 'medieval' };
+const modeOf = (eraId) => MODE[eraId] ?? 'modern';
 
 export const norm = (s) => String(s).normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase();
 /** Uniqueness key for a display name (keeps digits: "Region North 2" ≠ "Region North"). */
@@ -129,8 +137,11 @@ export function loadSources(rawDir) {
     return { name, admin: p.admin, polys, bbox: [x0, y0, x1, y1] };
   }).filter((a) => a.name);
   const gz = (src) => zlib.gunzipSync(fs.readFileSync(fetchSource(rawDir, src))).toString('utf8');
-  const pleiades = parsePleiades(gz(NAME_SOURCES.pleiades), gz(NAME_SOURCES.pleiadesNames));
-  return { places, admin1, pleiades, features: loadFeatures(rawDir) };
+  const placesCsv = gz(NAME_SOURCES.pleiades), namesCsv = gz(NAME_SOURCES.pleiadesNames);
+  const pleiades = parsePleiades(placesCsv, namesCsv);
+  // Alexander's world (step 16): Greek names attested in the Hellenistic or Classical period.
+  const pleiadesGreek = parsePleiades(placesCsv, namesCsv, { period: 'hellenistic-republican|classical', lang: { 'grc-Latn': 3, '': 2, la: 1, grc: 1 } });
+  return { places, admin1, pleiades, pleiadesGreek, features: loadFeatures(rawDir) };
 }
 
 /** Physical features as sample points: { name, samples: [[lon, lat]…], rank }. */
@@ -176,7 +187,7 @@ function loadFeatures(rawDir) {
  * language (Latin first, then unlabeled ancient names, then Greek). Place
  * titles alone won't do: unnamed sites carry modern labels ("Les Castels").
  */
-function parsePleiades(placesCsv, namesCsv) {
+function parsePleiades(placesCsv, namesCsv, { period = 'roman', lang: LANG = { la: 3, '': 2, grc: 1, 'grc-Latn': 1 } } = {}) {
   const table = (csv) => { const rows = parseCsv(csv); const head = rows.shift(); const c = Object.fromEntries(head.map((h, i) => [h, i])); return { rows, c }; };
   const P = table(placesCsv), N = table(namesCsv);
   const places = new Map();
@@ -185,10 +196,10 @@ function parsePleiades(placesCsv, namesCsv) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || (!lat && !lon)) continue;
     places.set(r[P.c.path], { lat, lon, types: r[P.c.featureTypes] ?? '' });
   }
-  const LANG = { la: 3, '': 2, grc: 1, 'grc-Latn': 1 };
   const best = new Map();
+  const periodRe = new RegExp(`(^|,)(${period})(,|$)`);
   for (const r of N.rows) {
-    if (!/(^|,)roman(,|$)/.test(r[N.c.timePeriodsKeys] ?? '')) continue;
+    if (!periodRe.test(r[N.c.timePeriodsKeys] ?? '')) continue;
     const lang = r[N.c.nameLanguage] ?? '';
     if (!(lang in LANG)) continue;
     const name = (r[N.c.title] ?? '').split(/[/,]/)[0].trim();
@@ -246,7 +257,7 @@ function adminAt(admin1, lon, lat) {
 
 /** A town's name in a given era, or null when it didn't exist (or isn't a medieval town). */
 function townName(eraId, t) {
-  if (eraId === 'medieval') {
+  if (modeOf(eraId) === 'medieval') {
     if (!inZone(t.lon, t.lat) || NOT_MEDIEVAL.has(t.key)) return null;
     return MEDIEVAL_NAMES[t.key] ?? t.name;
   }
@@ -289,8 +300,9 @@ export function nameProvinces(eraId, map, sources) {
     if (!cands.has(id)) cands.set(id, []);
     cands.get(id).push(c);
   };
-  if (eraId === 'rome') {
-    for (const pl of sources.pleiades) {
+  const gazetteer = eraId === 'alexander' ? sources.pleiadesGreek : sources.pleiades;
+  if (modeOf(eraId) === 'pleiades') {
+    for (const pl of gazetteer) {
       const { x, y } = project(pl.lon, pl.lat);
       add(x, y, { name: pl.name, score: (pl.kind === 'town' ? 100 : 0) + pl.weight, src: 'pleiades' });
     }
@@ -340,7 +352,7 @@ export function nameProvinces(eraId, map, sources) {
     }
     // In that era's spelling when a town of the same name was called otherwise (Istanbul → Constantinople).
     const k = norm(a.name);
-    const region = (eraId === 'medieval' ? MEDIEVAL_NAMES[k] : RENAMES[k]?.[eraId]) ?? a.name;
+    const region = (modeOf(eraId) === 'medieval' ? MEDIEVAL_NAMES[k] : RENAMES[k]?.[eraId]) ?? a.name;
     regionOf.set(p.id, region);
     if (!byRegion.has(region)) byRegion.set(region, []);
     byRegion.get(region).push(p);
@@ -367,8 +379,8 @@ export function nameProvinces(eraId, map, sources) {
     names.set(pr.id, pr.name); used.add(nameKey(pr.name)); stats.feature++;
   }
   // Then the nearest real town of the era within ~2° that no province uses yet.
-  const towns = eraId === 'rome'
-    ? sources.pleiades.filter((t) => t.kind === 'town').map((t) => ({ name: t.name, lon: t.lon, lat: t.lat }))
+  const towns = modeOf(eraId) === 'pleiades'
+    ? gazetteer.filter((t) => t.kind === 'town').map((t) => ({ name: t.name, lon: t.lon, lat: t.lat }))
     : sources.places.map((t) => ({ name: townName(eraId, t), lon: t.lon, lat: t.lat })).filter((t) => t.name);
   for (const p of rest) {
     if (names.has(p.id)) continue;

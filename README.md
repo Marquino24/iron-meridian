@@ -2,7 +2,7 @@
 
 A browser-based real-time grand strategy game. Vanilla JavaScript (ES modules) and HTML Canvas, with no frameworks and no build step.
 
-**Current scope (step 5):** real-world maps in seven eras, sign-in and closed beta, armies, war and conquest, era resources, city buildings, research, command windows, and computer nations that build, research, recruit, go to war and make peace.
+**Current scope (step 5):** real-world maps in thirteen eras (323 BC to today, plus a fictional world), sign-in and closed beta, armies, war and conquest, era resources, city buildings, research, command windows, and computer nations that build, research, recruit, go to war and make peace.
 
 ## Run
 
@@ -246,6 +246,8 @@ Every nation picker has a target button to pick a nation by tapping the map (on 
 
 ## Multiplayer (beta: approved testers)
 
+**Alliances and friends (step 16).** Run `docs/supabase-multiplayer-16.sql` once in the Supabase SQL Editor (after the step-14 file; safe to run again). In a game's lobby page, players create an alliance (a name, a member limit, open to anyone or invitation only), join one, press *Join a random open alliance* to team up with players they don't know, invite players, or leave. The server tick makes members allied: they can't declare war on each other or end that alliance in game until one of them leaves it. *Friends* (lobby) adds players by name, with requests to accept or decline; you see which games your friends are in and can open them. Being friends is not a treaty: a friend's nation gets a FRIEND tag in Diplomacy, and your alliance can still go to war with it. Limits (`coalition_max_members`, `friends_max`, `friend_requests_per_day`) are in `private.mp_limits`.
+
 Persistent games in the style of Conflict of Nations. Up to 20 players per map, the computer fills every other nation, and the world keeps running with everyone offline.
 
 - **Server:** a Supabase Edge Function ticks each game every few minutes, and also right away when a player sends an order.
@@ -458,6 +460,12 @@ js/
 | World War I (1914) | historical-basemaps | 1914 | GPL-3.0 |
 | World War II (1939) | historical-basemaps | 1938 (no 1939 file exists) | GPL-3.0 |
 | Cold War (1960) | historical-basemaps | 1960 | GPL-3.0 |
+| Alexander the Great (323 BC), step 16 | historical-basemaps | 323 BC | GPL-3.0 |
+| Viking Age (1000), step 16 | historical-basemaps | 1000 | GPL-3.0 |
+| Mongol Empire (1279), step 16 | historical-basemaps | 1279 | GPL-3.0 |
+| Age of Discovery (1492), step 16 | historical-basemaps | 1492 | GPL-3.0 |
+| Napoleonic Wars (1800), step 16 | historical-basemaps | 1800 | GPL-3.0 |
+| Age of Empires (1880), step 16 | historical-basemaps | 1880 | GPL-3.0 |
 | Modern | [Natural Earth](https://www.naturalearthdata.com) 1:10m admin-1 regions (states, provinces) and 1:50m countries | current release | Public domain |
 | City points for 20th-century eras and Modern | Natural Earth 1:50m populated places | — | Public domain |
 | Province names, historical eras (step 13) | Natural Earth 1:10m populated places, admin-1 regions, geography regions, rivers, lakes; [Pleiades](https://pleiades.stoa.org) for Rome (Latin and Greek names). Details: [docs/NAMES.md](docs/NAMES.md) | — | Public domain; Pleiades CC BY 3.0 |

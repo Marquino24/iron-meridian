@@ -44,6 +44,10 @@ const TIES = {
     ['United States', 'Japan', 'South Korea', 'Republic of China (Taiwan)', 'Australia', 'New Zealand', 'Philippines', 'Thailand']],
   modern: [['United States of America', 'United Kingdom', 'France', 'Germany', 'Italy', 'Canada', 'Netherlands', 'Belgium', 'Norway', 'Denmark', 'Poland', 'Spain', 'Portugal', 'Turkey', 'Greece'],
     ['Russia', 'Belarus'], ['China', 'Pakistan'], ['United States of America', 'Japan', 'South Korea', 'Australia']],
+  alexander: [], viking: [], mongol: [['Mamluk Sultanate', 'Sultanate of Delhi']],
+  discovery: [['Crown of Castile', 'Portugal'], ['Holy Roman Empire', 'Kingdom of England']],
+  napoleon: [['United Kingdom of Great Britain', 'Habsburg Monarchy', 'Russian Empire', 'Kingdom of Prussia', 'Portugal'], ['French Republic', 'Kingdom of Spain']],
+  empires: [['German Empire', 'Austria-Hungary', 'Kingdom of Italy']],
   rome: [], medieval: [['Kingdom of France', 'Scotland'], ['Castilla', 'León', 'Aragón', 'Portugal', 'Navarre']], fictional: [],
 };
 
@@ -80,6 +84,10 @@ export class Diplomacy {
     this.memory = new Map();     // `${of}>${toward}` → [{ kind, text, value, at, days }]
     this.links = [];             // { joiner, enemy, leader }: joiner fights enemy on leader's behalf
     this.metBy = new Map();      // nation → Set of nations it knows
+    // Multiplayer alliances (step 16): coalition id → { name, nations }, and the
+    // treaty keys they signed (so leaving ends exactly those).
+    this.coalitions = new Map();
+    this.coalitionPairs = new Set();
     this.cache = new Map();
     this.version = 0;
   }
@@ -179,6 +187,57 @@ export class Diplomacy {
       st.events.emit('feed', { kind: 'diplomacy', tone: 'good', text, nation: b, involvesPlayer: a === me || b === me });
     }
     return true;
+  }
+
+  // --- Multiplayer alliances (step 16) ---------------------------------------------------
+
+  /** The coalition a nation belongs to, or null: { id, name, nations }. */
+  coalitionOf(n) {
+    for (const [id, c] of this.coalitions) if (c.nations.includes(n)) return { id, ...c };
+    return null;
+  }
+  /** Both in the same multiplayer alliance (their alliance treaty can't be ended or broken in game). */
+  sameCoalition(a, b) { const c = this.coalitionOf(a); return !!c && c.nations.includes(b); }
+
+  /**
+   * Bring the treaties in line with the server's alliance membership
+   * (rows { coalition_id, name, nation_id }): members are allied with each
+   * other; pairs that no longer share one lose the alliance it gave them.
+   * Members at war with each other stay at war until they make peace (then
+   * the next sync allies them). → { signed, ended }
+   */
+  syncCoalitions(rows = []) {
+    const groups = new Map();
+    for (const r of rows) {
+      if (!this.state.getNation(r.nation_id)) continue;
+      const g = groups.get(r.coalition_id) ?? { name: r.name, nations: [] };
+      if (!g.nations.includes(r.nation_id)) g.nations.push(r.nation_id);
+      groups.set(r.coalition_id, g);
+    }
+    for (const g of groups.values()) g.nations.sort((a, b) => a - b);
+    this.coalitions = groups;
+    const want = new Set();
+    for (const g of groups.values()) for (const a of g.nations) for (const b of g.nations) if (a < b) want.add(key(a, b));
+    let signed = 0, ended = 0;
+    for (const k of [...this.coalitionPairs]) {
+      if (want.has(k)) continue;
+      const [a, b] = k.split(':').map(Number);
+      this.coalitionPairs.delete(k);
+      const set = this.treaties.get(k);
+      if (set?.delete('alliance')) {
+        ended++;
+        this.version++;
+        if (!this.hasAccess(a, b)) { this.sim.armies.withdraw(a, b); this.sim.armies.withdraw(b, a); }
+        this.state.events.emit('diplomacy', { a, b, type: 'alliance', signed: false });
+      }
+    }
+    for (const k of want) {
+      const [a, b] = k.split(':').map(Number);
+      if (this.has(a, b, 'alliance')) { this.coalitionPairs.add(k); continue; }
+      if (this.sim.combat.atWar(a, b)) continue;
+      if (this.sign(a, b, 'alliance', { silent: true })) { this.coalitionPairs.add(k); signed++; }
+    }
+    return { signed, ended };
   }
 
   /** End a treaty openly (not a betrayal, but the other side remembers). */

@@ -98,7 +98,7 @@
           return done(null);
         }
         const visible = db.players.filter((x) => seated(x.game_id));
-        if (q.op === 'delete') { const gone = new Set(match(visible).filter((x) => x.user_id === me)); db.players = db.players.filter((x) => !gone.has(x)); return done(null); }
+        if (q.op === 'delete') { const gone = new Set(match(visible).filter((x) => x.user_id === me)); db.players = db.players.filter((x) => !gone.has(x)); const S = await social(); for (const p of gone) S.dropFromAlliances(db, p.game_id, me); return done(null); }
         if (q.op === 'update') {
           for (const x of match(visible)) {
             if (x.user_id !== me) continue;
@@ -279,6 +279,31 @@
           if (name === 'push_public_key') data = window.__mockVapidKey ?? null;
           if (name === 'save_push') S.savePush(db, me, { endpoint: args.ep, p256dh: args.key, auth: args.secret });
           if (name !== 'game_roster' && name !== 'push_public_key') { save(db); notifyMp(); }
+          return { data, error: null };
+        } catch (e) { return { data: null, error: { message: e.message } }; }
+      }
+      // Step 16: alliance groups and friends (docs/supabase-multiplayer-16.sql).
+      const ALLY = { game_coalitions: 0, create_coalition: 1, join_coalition: 1, join_random_coalition: 1, leave_coalition: 1, invite_to_coalition: 1, my_friends: 0, friend_request: 1, friend_answer: 1, unfriend: 1, game_friends: 0 };
+      if (name in ALLY) {
+        if (window.__mockNoStep16) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name}` } };
+        const S = await social();
+        const db = mp(load());
+        const me = db.session?.user?.id;
+        try {
+          const data = {
+            game_coalitions: () => S.gameCoalitions(db, args.g, me),
+            create_coalition: () => S.createCoalition(db, args.g, me, args.cname, args.max_members, args.is_open, window.__mockCoalitionMax ?? 8),
+            join_coalition: () => S.joinCoalition(db, args.c, me),
+            join_random_coalition: () => S.joinRandomCoalition(db, args.g, me),
+            leave_coalition: () => S.leaveCoalition(db, args.g, me),
+            invite_to_coalition: () => S.inviteToCoalition(db, args.c, me, args.nation),
+            my_friends: () => S.myFriends(db, me),
+            friend_request: () => S.friendRequest(db, me, args.fname),
+            friend_answer: () => S.friendAnswer(db, me, args.other, args.accept),
+            unfriend: () => S.unfriend(db, me, args.other),
+            game_friends: () => S.gameFriends(db, args.g, me).map((nation_id) => ({ nation_id })),
+          }[name]() ?? null;
+          if (ALLY[name]) save(db);
           return { data, error: null };
         } catch (e) { return { data: null, error: { message: e.message } }; }
       }

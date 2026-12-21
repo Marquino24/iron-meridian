@@ -16,6 +16,8 @@ import { TERRAIN, AREA_KM2_PER_UNIT, gridRef, STATURE } from './map.js';
 import { drawFlag } from './flags.js';
 import { colonyOf, provinceFlag } from './colonies.js';
 import { ERAS } from './eras.js';
+import { gameYear } from './ui-kit.js';
+import { eraArt, cityArt, artHtml } from './art.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -23,7 +25,7 @@ const pad = (n, w = 2) => String(n).padStart(w, '0');
 /** Province/nation area: true km² on real maps, the fictional scale otherwise. */
 const fmtKm2 = (km2) => `${km2 >= 1000 ? Math.round(km2 / 100) * 100 : Math.max(1, Math.round(km2))} km²`.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const fmtArea = (units, km2) => fmtKm2(km2 ?? units * AREA_KM2_PER_UNIT);
-const fmtYear = (y) => (y < 1000 ? `AD ${y}` : String(y));
+const fmtYear = gameYear;
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -83,6 +85,8 @@ export class UI {
       seedLoad: $('#btn-load-seed'),
       newMap: $('#btn-new-map'),
       mapStats: $('#map-stats'),
+      nationHero: $('#nation-hero'),
+      menuArt: $('#menu-art'),
       filterTabs: $('#nation-filter'),
       search: $('#nation-search'),
       nationList: $('#nation-list'),
@@ -114,6 +118,7 @@ export class UI {
     const { eraGrid, seedInput, seedLoad, newMap, deploy, nationList, search, filterTabs } = this.el;
     eraGrid.innerHTML = ERAS.map((e) => `
       <button type="button" class="era-card" data-era="${e.id}" role="listitem">
+        ${artHtml(eraArt(e.id), { cls: 'era-art' })}
         <span class="era-year">${escapeHtml(e.year)}</span>
         <span class="era-name">${escapeHtml(e.label)}</span>
         <span class="era-blurb">${escapeHtml(e.blurb ?? '')}</span>
@@ -204,7 +209,22 @@ export class UI {
 
     this.renderNationList();
     this.renderDeployButton();
+    this.renderNationHero();
+    this.renderMenuArt();
     this.renderProvincePanel();
+  }
+
+  /** The main menu's banner (step 16): the era's art and its major powers' flags. */
+  renderMenuArt() {
+    const el = this.el.menuArt, map = this.state.map;
+    if (!el || !map) return;
+    const era = map.era;
+    const art = eraArt(era?.id);
+    const majors = map.nations.filter((n) => n.major).slice(0, 8);
+    el.innerHTML = `${artHtml(art, { cls: 'menu-art-img', caption: `${escapeHtml(era?.label ?? '')}${era?.year && !era.fictional ? ` · ${escapeHtml(era.year)}` : ''}` })}<div class="menu-flags"></div>`;
+    const strip = el.querySelector('.menu-flags');
+    for (const n of majors) { const c = flagCanvas(n.flag, 30, 20); c.title = n.name; strip.appendChild(c); }
+    el.hidden = !art && !majors.length;
   }
 
   renderNationList() {
@@ -265,13 +285,36 @@ export class UI {
       if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - 8;
     }
     this.renderDeployButton();
+    this.renderNationHero();
     this.actions.previewNation(id);
+  }
+
+  /**
+   * The picked nation, large (step 16): its capital's picture where there is
+   * one (else the era's art), a big flag, the capital and its size.
+   */
+  renderNationHero() {
+    const el = this.el.nationHero;
+    const n = this.state.getNation(this.pendingNation);
+    if (!el) return;
+    if (!n) { el.hidden = true; el.innerHTML = ''; return; }
+    const map = this.state.map;
+    const cap = map.provinces[n.capitalId];
+    const art = cityArt(cap?.cityName, cap?.name) ?? eraArt(map.era?.id);
+    const s = this.nationStats[n.id] ?? { provinces: 0, cities: 0 };
+    el.innerHTML = `${artHtml(art, { cls: 'hero-art', alt: cap?.cityName ?? cap?.name ?? '' })}
+      <div class="hero-body"><span class="flag-slot"></span>
+        <div><b class="hero-name">${escapeHtml(n.name)}</b>
+        <small>${cap?.isCapital ? `★ ${escapeHtml(cap.cityName ?? cap.name)} · ` : ''}${s.provinces} provinces · ${s.cities} cities</small></div></div>`;
+    el.querySelector('.flag-slot').replaceWith(flagCanvas(n.flag, 66, 44));
+    el.style.setProperty('--nation', n.color);
+    el.hidden = false;
   }
 
   renderDeployButton() {
     const n = this.state.getNation(this.pendingNation);
     this.el.deploy.disabled = !n;
-    const verb = document.body.dataset.mode === 'sandbox' ? 'START SANDBOX' : 'ASSUME COMMAND';
+    const verb = document.body.dataset.ultra === '1' ? 'START ULTRA SANDBOX' : document.body.dataset.mode === 'sandbox' ? 'START SANDBOX' : 'ASSUME COMMAND';
     this.el.deploy.textContent = n ? `${verb} — ${n.shortName.toUpperCase()}` : 'SELECT A NATION';
   }
 
@@ -406,6 +449,7 @@ export class UI {
         </div>
         <button type="button" class="icon-btn" data-action="close" aria-label="Close panel">✕</button>
       </div>
+      ${p.isCity ? artHtml(cityArt(p.cityName, p.name), { cls: 'city-art', alt: p.cityName ?? p.name }) : ''}
       <div class="tags">${tags}</div>
       <dl class="stats">
         <dt>OWNER</dt>

@@ -62,6 +62,7 @@ import { Onboarding } from './onboarding.js';
 import { Tips } from './tips.js';
 import { Tutorial, SCENARIO, setupScenario } from './tutorial.js';
 import { GameAudio } from './audio.js';
+import { gameDate } from './ui-kit.js';
 import { Feel } from './feel.js';
 import { registerApp, installHint } from './pwa.js';
 
@@ -249,7 +250,8 @@ function focusOverview() {
 
 /** Start a game as nation `id` on the loaded map (the tutorial passes its own difficulty and win condition). */
 function startGame(id, { difficulty = settings.difficulty, victoryConfig = victoryUI.config() } = {}) {
-  state.setSandbox(screens.mode === 'sandbox');
+  state.setSandbox(screens.mode === 'sandbox' || screens.mode === 'ultra');
+  state.setUltra(screens.mode === 'ultra');
   state.setPlayerNation(id);
   buildings.start();
   economy.start();
@@ -458,7 +460,7 @@ function renderClouds() {
 cloudsBtn.addEventListener('click', () => { settings.set('clouds', settings.values.clouds === false); renderClouds(); });
 renderClouds();
 // Army markers carry flags: redraw once an era's flag sheet arrives.
-onFlagsLoaded(() => renderer.requestRender());
+onFlagsLoaded(() => { renderer.requestRender(); ui.renderMenuArt(); ui.renderNationHero(); });
 // Inline SVG icons wherever the markup asks for one.
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = svgIcon(el.dataset.icon);
 
@@ -695,7 +697,7 @@ async function loadGame(save) {
   if (!era) throw new Error(`Unknown era in this save: ${m.era}`);
   notice(`Loading ${m.nationName}, ${m.eraLabel}…`);
   state.setSpeed(0);
-  screens.setMode(m.sandbox ? 'sandbox' : 'single');
+  screens.setMode(m.ultra ? 'ultra' : m.sandbox ? 'sandbox' : 'single');
   if (era.fictional) loadMap(m.seed); else await loadEra(m.era);
   if (state.map?.era?.id !== m.era) throw new Error('Could not load the map for this save.');
   restore({ state, sim, feed }, save);
@@ -710,7 +712,7 @@ async function loadGame(save) {
   const cap = state.getProvince(state.playerNation?.capitalId);
   const own = cap?.owner === state.playerNationId ? cap : state.provincesOf(state.playerNationId)[0];
   if (own) { state.setSelected(own.id); focusOn(own.center.x, own.center.y, Math.max(camera.refZoom * 1.5, detailZoom(80)), 1.0); }
-  notice(`Loaded ${m.nationName}, ${new Date(m.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}. Paused: pick a speed (or press Space) to play.`);
+  notice(`Loaded ${m.nationName}, ${gameDate(m.date)}. Paused: pick a speed (or press Space) to play.`);
   renderer.requestRender();
 }
 

@@ -3,8 +3,9 @@
  *
  * Resource keys are shared by every era so costs and code stay simple; only
  * the labels change (the Romans call money "Gold", food "Grain", steel "Iron"):
- *   Roman / Medieval:            gold, grain, iron, manpower
- *   WWI / WWII:                  money, food, steel, oil, manpower
+ *   323 BC to 1492:              gold, grain, iron, manpower
+ *   Napoleonic (1800):           money, food, iron, manpower
+ *   1880 / WWI / WWII:           money, food, steel, oil, manpower
  *   Cold War / Modern / Fictional: money, food, steel, oil, electronics, manpower
  *
  * Base daily yield of a province (buildings add to it, see buildings.js):
@@ -35,7 +36,12 @@ const ANCIENT = { keys: ['money', 'food', 'steel', 'manpower'], labels: { money:
 const INDUSTRIAL = { keys: ['money', 'food', 'steel', 'oil', 'manpower'], labels: { money: 'Money', food: 'Food', steel: 'Steel', oil: 'Oil', manpower: 'Manpower' }, industrial: true };
 const MODERN = { keys: ['money', 'food', 'steel', 'oil', 'electronics', 'manpower'], labels: { ...INDUSTRIAL.labels, electronics: 'Electronics' }, industrial: true };
 
-const SETS = { rome: ANCIENT, medieval: ANCIENT, ww1: INDUSTRIAL, ww2: INDUSTRIAL, coldwar: MODERN, modern: MODERN, fictional: MODERN };
+// The Napoleonic wars ran on muskets and sail: the ancient set with modern labels, no oil yet.
+const MUSKET = { keys: ANCIENT.keys, labels: { money: 'Money', food: 'Food', steel: 'Iron', manpower: 'Manpower' }, industrial: false };
+
+const SETS = {
+  alexander: ANCIENT, rome: ANCIENT, viking: ANCIENT, medieval: ANCIENT, mongol: ANCIENT, discovery: ANCIENT,
+  napoleon: MUSKET, empires: INDUSTRIAL, ww1: INDUSTRIAL, ww2: INDUSTRIAL, coldwar: MODERN, modern: MODERN, fictional: MODERN };
 
 /** { keys, labels, industrial } for an era id. */
 export const resourceSet = (eraId) => SETS[eraId] ?? MODERN;

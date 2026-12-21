@@ -342,6 +342,73 @@ Colonial flags (step 7B, extended in step 13): colonies fly their own colonial f
 | [Wikimedia Commons: State flag of Persia (1907–1933).svg](https://commons.wikimedia.org/wiki/File:State_flag_of_Persia_%281907%E2%80%931933%29.svg) | Public domain | SeNeKa | ww1: Persia |
 | [Wikimedia Commons: State flag of Venezuela (1954–2006).svg](https://commons.wikimedia.org/wiki/File:State_flag_of_Venezuela_%281954%E2%80%932006%29.svg) | Public domain | See File history below for details. | coldwar: Venezuela |
 
+<!-- step16-eras:start -->
+## Step 16 eras (built with --only)
+
+| Era | Nations | Own real flag or banner | Sovereign’s flag (colony) | Generated heraldry |
+|---|---|---|---|---|
+| mongol | 77 | 11 | 0 | 66 |
+| discovery | 132 | 6 | 0 | 126 |
+| napoleon | 150 | 11 | 3 | 136 |
+| empires | 149 | 35 | 27 | 87 |
+
+In 323 BC and AD 1000 no nation had a flag or a settled banner of arms, so all get generated heraldry. Drawn for this game: France moderne (three fleurs-de-lis, from 1376), the Teutonic Order's black cross, the Habsburg black and gold, the first Union Flag (1606–1801, flown in June 1800), and the 15-star (1795–1818) and 38-star (1877–1890) US flags.
+
+| Flag | License | Author | Used for |
+|---|---|---|---|
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | mongol: Hungary |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | mongol: Kingdom of France |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | mongol: Crown of Castile; discovery: Crown of Castile |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | mongol: Teutonic Knights |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | mongol: Aragón; discovery: Aragón |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | discovery: Kingdom of France |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | napoleon: Rupert's Land (sovereign’s flag); napoleon: United Kingdom of Great Britain |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | napoleon: United States of America |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | napoleon: Habsburg Monarchy |
+| Drawn for Iron Meridian (tools/flag-custom.mjs) | same as the game |  | empires: United States of America |
+| flag-icons 7.6.0: ar.svg (Argentina) | MIT |  | empires: Argentina |
+| flag-icons 7.6.0: be.svg (Belgium) | MIT |  | empires: Belgium |
+| flag-icons 7.6.0: bg.svg (Bulgaria) | MIT |  | empires: Bulgaria |
+| flag-icons 7.6.0: bo.svg (Bolivia) | MIT |  | empires: Bolivia |
+| flag-icons 7.6.0: ch.svg (Switzerland) | MIT |  | empires: Switzerland |
+| flag-icons 7.6.0: cl.svg (Chile) | MIT |  | empires: Chile |
+| flag-icons 7.6.0: co.svg (Colombia) | MIT |  | empires: Colombia |
+| flag-icons 7.6.0: cr.svg (Costa Rica) | MIT |  | empires: Costa Rica |
+| flag-icons 7.6.0: dk.svg (Denmark) | MIT |  | mongol: Denmark; discovery: Denmark-Norway; napoleon: Denmark-Norway; empires: Denmark; empires: United States Virgin Islands (sovereign’s flag) |
+| flag-icons 7.6.0: do.svg (Dominican Republic) | MIT |  | empires: Dominican Republic |
+| flag-icons 7.6.0: ec.svg (Ecuador) | MIT |  | empires: Ecuador |
+| flag-icons 7.6.0: fr.svg (France) | MIT |  | napoleon: French Republic; empires: French Republic; empires: French Guiana (sovereign’s flag); empires: Gabon (sovereign’s flag); empires: Guadeloupe (sovereign’s flag); empires: Saint Martin (sovereign’s flag); empires: Saint Barthelemy (sovereign’s flag) |
+| flag-icons 7.6.0: gb-eng.svg (England) | MIT |  | discovery: Kingdom of England |
+| flag-icons 7.6.0: gb.svg (United Kingdom) | MIT |  | empires: Canada (sovereign’s flag); empires: United Kingdom of Great Britain and Ireland; empires: Malaya (sovereign’s flag); empires: British Guiana (sovereign’s flag); empires: Natal (sovereign’s flag); empires: Griqualand West (sovereign’s flag); empires: Ceylon (sovereign’s flag); empires: Basutoland (sovereign’s flag); empires: Sierra Leone (sovereign’s flag); empires: Belize (sovereign’s flag); empires: Fiji (sovereign’s flag); empires: Lagos (sovereign’s flag); empires: Gambia (sovereign’s flag); empires: Dominica (sovereign’s flag); empires: Malta (sovereign’s flag); empires: Antigua and Barbuda (sovereign’s flag); empires: Saint Kitts and Nevis (sovereign’s flag); empires: Anguilla (sovereign’s flag); empires: Montserrat (sovereign’s flag) |
+| flag-icons 7.6.0: gt.svg (Guatemala) | MIT |  | empires: Guatemala |
+| flag-icons 7.6.0: hn.svg (Honduras) | MIT |  | empires: Honduras |
+| flag-icons 7.6.0: ht.svg (Haiti) | MIT |  | empires: Haiti |
+| flag-icons 7.6.0: jp.svg (Japan) | MIT |  | napoleon: Japan; empires: Empire of Japan |
+| flag-icons 7.6.0: lr.svg (Liberia) | MIT |  | empires: Liberia |
+| flag-icons 7.6.0: lu.svg (Luxembourg) | MIT |  | empires: Luxembourg |
+| flag-icons 7.6.0: nl.svg (Netherlands) | MIT |  | napoleon: Dutch East Indies (sovereign’s flag); napoleon: Netherlands; napoleon: Dutch settlements (sovereign’s flag); empires: Netherlands; empires: Dutch Guiana (sovereign’s flag); empires: Netherlands Antilles (sovereign’s flag) |
+| flag-icons 7.6.0: np.svg (Nepal) | MIT |  | empires: Nepal |
+| flag-icons 7.6.0: pe.svg (Peru) | MIT |  | empires: Peru |
+| flag-icons 7.6.0: py.svg (Paraguay) | MIT |  | empires: Paraguay |
+| flag-icons 7.6.0: ro.svg (Romania) | MIT |  | empires: Romania |
+| flag-icons 7.6.0: ru.svg (Russia) | MIT |  | napoleon: Russian Empire; empires: Russian Empire |
+| flag-icons 7.6.0: se.svg (Sweden) | MIT |  | napoleon: Sweden |
+| flag-icons 7.6.0: uy.svg (Uruguay) | MIT |  | empires: Uruguay |
+| [Wikimedia Commons: Ensign of Austro-Hungarian civil fleet (1869-1918).svg](https://commons.wikimedia.org/wiki/File:Ensign_of_Austro-Hungarian_civil_fleet_%281869-1918%29.svg) | Public domain | Vectorization: Sgt_bilko / Original: Željko Heimer | empires: Austria-Hungary |
+| [Wikimedia Commons: Flag of Germany (1867–1918).svg](https://commons.wikimedia.org/wiki/File:Flag_of_Germany_%281867%E2%80%931918%29.svg) | Public domain | Original: Adolf Soetbeer, Otto von Bismarck Vector: B1mbo, Madden | empires: German Empire |
+| [Wikimedia Commons: Flag of Greece (1822-1978).svg](https://commons.wikimedia.org/wiki/File:Flag_of_Greece_%281822-1978%29.svg) | Public domain | (of code) User:Makaristos | empires: Greece |
+| [Wikimedia Commons: Flag of Italy (1861–1946).svg](https://commons.wikimedia.org/wiki/File:Flag_of_Italy_%281861%E2%80%931946%29.svg) | Public domain | F l a n k e r | empires: Kingdom of Italy |
+| [Wikimedia Commons: Flag of Morocco (1666–1915).svg](https://commons.wikimedia.org/wiki/File:Flag_of_Morocco_%281666%E2%80%931915%29.svg) | Public domain | Flad | napoleon: Morocco; empires: Morocco |
+| [Wikimedia Commons: Flag of Most Serene Republic of Venice.svg](https://commons.wikimedia.org/wiki/File:Flag_of_Most_Serene_Republic_of_Venice.svg) | Public domain | F l a n k e r | mongol: Venice; discovery: Venice |
+| [Wikimedia Commons: Flag of Siam (1855).svg](https://commons.wikimedia.org/wiki/File:Flag_of_Siam_%281855%29.svg) | Public domain | Xiengyod & Sodacan iThe source code of this SVG is valid. | empires: Siam |
+| [Wikimedia Commons: Flag of Spain (1785–1873, 1875–1931).svg](https://commons.wikimedia.org/wiki/File:Flag_of_Spain_%281785%E2%80%931873%2C_1875%E2%80%931931%29.svg) | [CC BY-SA 2.5, CC BY-SA 3.0, GFDL](http://creativecommons.org/licenses/by-sa/3.0/) | previous version User:Ignaciogavira ; current version HansenBCN, designs from SanchoPanzaXXI | napoleon: Kingdom of Spain; empires: Spain; empires: Philippines (sovereign’s flag) |
+| [Wikimedia Commons: Flag of the Ottoman Empire (1844–1922).svg](https://commons.wikimedia.org/wiki/File:Flag_of_the_Ottoman_Empire_%281844%E2%80%931922%29.svg) | Public domain | User:Orwellianist | empires: Ottoman Empire |
+| [Wikimedia Commons: Flag of the Papal States (pre 1808).svg](https://commons.wikimedia.org/wiki/File:Flag_of_the_Papal_States_%28pre_1808%29.svg) | Public domain | User:Dinozzo2005 | mongol: Papal States |
+| [Wikimedia Commons: Heiliges Römisches Reich - Reichssturmfahne vor 1433.svg](https://commons.wikimedia.org/wiki/File:Heiliges_R%C3%B6misches_Reich_-_Reichssturmfahne_vor_1433.svg) | Attribution | Drawing created by David Liuzzo | mongol: Holy Roman Empire |
+| [Wikimedia Commons: Royal banner of England.svg (PNG rendering)](https://commons.wikimedia.org/wiki/File:Royal_banner_of_England.svg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | This file was derived from: Royal arms of England.svg by Sodacan | mongol: Kingdom of England |
+| [Wikimedia Commons: Royal Banner of Scotland.svg](https://commons.wikimedia.org/wiki/File:Royal_Banner_of_Scotland.svg) | [CC BY-SA 3.0, GFDL](http://creativecommons.org/licenses/by-sa/3.0/) | Government of Scotland, according to Lyon King of Arms Act 1672 (Vector graphics image by Eyrian) | mongol: Scotland |
+<!-- step16-eras:end -->
+
 ## flag-icons license
 
 ```

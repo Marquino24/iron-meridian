@@ -98,7 +98,7 @@ export function simulate(era, { months = 6, difficulty = 'normal', quiet = false
   const ms = performance.now() - t0;
   const end = map.nations.map((n) => state.provincesOf(n.id).length);
   const delta = map.nations.map((n, i) => ({ n, start: start[i], end: end[i], d: end[i] - start[i] })).filter((r) => r.start || r.end);
-  return { state, ai, integration, events, delta, maxShare, maxShareNation, ms, hours, vp, units: [...armies.list.values()].reduce((s, a) => s + a.units.length, 0) };
+  return { state, sim, victory, ai, integration, events, delta, maxShare, maxShareNation, ms, hours, vp, units: [...armies.list.values()].reduce((s, a) => s + a.units.length, 0) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

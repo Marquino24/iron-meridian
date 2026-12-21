@@ -134,6 +134,19 @@ export class SupabaseLobby {
   async pushKey() { return check(await this.db.rpc('push_public_key')); }
   async savePush(sub) { check(await this.db.rpc('save_push', { ep: sub.endpoint, key: sub.p256dh, secret: sub.auth, agent: navigator.userAgent })); }
   async dropPush(endpoint) { check(await this.db.from('push_subscriptions').delete().eq('endpoint', endpoint)); }
+
+  // --- Step 16: alliance groups and friends (docs/supabase-multiplayer-16.sql) ---
+  async coalitions(gameId) { return check(await this.db.rpc('game_coalitions', { g: gameId })) ?? []; }
+  async createCoalition(gameId, name, max, open) { return check(await this.db.rpc('create_coalition', { g: gameId, cname: name, max_members: max, is_open: open })); }
+  async joinCoalition(id) { check(await this.db.rpc('join_coalition', { c: id })); }
+  async joinRandomCoalition(gameId) { return check(await this.db.rpc('join_random_coalition', { g: gameId })); }
+  async leaveCoalition(gameId) { check(await this.db.rpc('leave_coalition', { g: gameId })); }
+  async inviteToCoalition(id, nation) { check(await this.db.rpc('invite_to_coalition', { c: id, nation })); }
+  async friends() { return check(await this.db.rpc('my_friends')) ?? []; }
+  async friendRequest(name) { return check(await this.db.rpc('friend_request', { fname: name })); }
+  async friendAnswer(user, accept) { check(await this.db.rpc('friend_answer', { other: user, accept })); }
+  async unfriend(user) { check(await this.db.rpc('unfriend', { other: user })); }
+  async gameFriends(gameId) { return (check(await this.db.rpc('game_friends', { g: gameId })) ?? []).map((r) => r.nation_id ?? r); }
 }
 
 /**
@@ -212,6 +225,7 @@ export class DemoLobby {
   async leave(gameId) {
     const d = this.db();
     d.players = d.players.filter((p) => !(p.game_id === gameId && p.user_id === this.me));
+    Social.dropFromAlliances(d, gameId, this.me);
     this.save(d);
   }
 
@@ -293,4 +307,31 @@ export class DemoLobby {
   async pushKey() { return null; }
   async savePush() { throw new Error('Push needs the real server.'); }
   async dropPush() {}
+
+  // --- Step 16: alliance groups and friends (js/mp-local-social.js, like the SQL) ---
+  demoNames(d) {
+    d.names ??= {};
+    d.names[this.me] ??= 'You';
+    d.names['demo-x1'] ??= 'Sample player 1';
+    d.names['demo-x2'] ??= 'Sample player 2';
+    return d;
+  }
+  async coalitions(gameId) { return Social.gameCoalitions(this.db(), gameId, this.me); }
+  async createCoalition(gameId, name, max, open) { return this.edit((d) => Social.createCoalition(d, gameId, this.me, name, max, open)); }
+  async joinCoalition(id) { this.edit((d) => Social.joinCoalition(d, id, this.me)); }
+  async joinRandomCoalition(gameId) { return this.edit((d) => Social.joinRandomCoalition(d, gameId, this.me)); }
+  async leaveCoalition(gameId) { this.edit((d) => Social.leaveCoalition(d, gameId, this.me)); }
+  async inviteToCoalition(id, nation) { this.edit((d) => Social.inviteToCoalition(d, id, this.me, nation)); }
+  async friends() { return Social.myFriends(this.demoNames(this.db()), this.me); }
+  async friendRequest(name) {
+    return this.edit((d) => {
+      const r = Social.friendRequest(this.demoNames(d), this.me, name);
+      // Demo: the sample players say yes at once.
+      if (r === 'requested' && /^demo-/.test(d.friendships.at(-1).addressee)) Social.friendAnswer(d, d.friendships.at(-1).addressee, this.me, true);
+      return r;
+    });
+  }
+  async friendAnswer(user, accept) { this.edit((d) => Social.friendAnswer(d, this.me, user, accept)); }
+  async unfriend(user) { this.edit((d) => Social.unfriend(d, this.me, user)); }
+  async gameFriends(gameId) { return Social.gameFriends(this.db(), gameId, this.me); }
 }

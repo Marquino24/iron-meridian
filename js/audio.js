@@ -15,7 +15,7 @@
  */
 
 export const SOUNDS = ['click', 'build', 'recruit', 'move', 'battleStart', 'battleWon', 'battleLost', 'capture', 'captureLost', 'war', 'peace', 'research', 'chat', 'proposal'];
-const FAMILY = { rome: 'ancient', medieval: 'ancient', ww1: 'industrial', ww2: 'industrial', coldwar: 'modern', modern: 'modern', fictional: 'modern' };
+const FAMILY = { alexander: 'ancient', rome: 'ancient', viking: 'ancient', medieval: 'ancient', mongol: 'ancient', discovery: 'ancient', napoleon: 'industrial', empires: 'industrial', ww1: 'industrial', ww2: 'industrial', coldwar: 'modern', modern: 'modern', fictional: 'modern' };
 export const familyOf = (era) => FAMILY[era] ?? 'modern';
 /** The shortest gap between two plays of the same sound (s): busy wars don't turn into noise. */
 const GAP = { click: 0.04, battleStart: 1.5, battleWon: 0.8, battleLost: 0.8, capture: 0.6, captureLost: 0.8, move: 0.15, recruit: 0.3, build: 0.5, chat: 0.5, proposal: 1 };
@@ -168,6 +168,12 @@ const SFX = {
 /** Each era's loop: a key, a chord progression (semitones from the key), timbre and accents. */
 const MUSIC = {
   rome: { key: 146.83, chords: [[0, 7, 12], [-2, 5, 10], [-4, 3, 8], [-2, 5, 10]], pad: 'triangle', cutoff: 900, drone: true, melody: [0, 2, 3, 5, 7, 8, 10], lead: 'flute', drum: 2 },
+  alexander: { key: 164.81, chords: [[0, 7, 12], [1, 8, 13], [-2, 5, 10], [0, 7, 12]], pad: 'triangle', cutoff: 850, drone: true, melody: [0, 1, 4, 5, 7, 8, 10], lead: 'flute', drum: 2 },
+  viking: { key: 110, chords: [[0, 7, 12], [-2, 5, 10], [-5, 2, 7], [0, 7, 12]], pad: 'sawtooth', cutoff: 650, drone: true, melody: [0, 3, 5, 7, 10], lead: 'flute', drum: 1 },
+  mongol: { key: 130.81, chords: [[0, 7, 12], [0, 5, 12], [-3, 4, 9], [0, 7, 12]], pad: 'triangle', cutoff: 950, drone: true, melody: [0, 2, 4, 7, 9], lead: 'flute', drum: 3 },
+  discovery: { key: 146.83, chords: [[0, 4, 7], [5, 9, 12], [-5, -1, 2], [0, 4, 7]], pad: 'triangle', cutoff: 1100, melody: [0, 2, 4, 5, 7, 9, 11], lead: 'flute', bells: true },
+  napoleon: { key: 116.54, chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], pad: 'sawtooth', cutoff: 900, timpani: true, snare: true },
+  empires: { key: 98, chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], pad: 'sawtooth', cutoff: 850, timpani: true },
   medieval: { key: 146.83, chords: [[0, 7, 12], [3, 10, 15], [-2, 5, 10], [0, 7, 12]], pad: 'triangle', cutoff: 1000, drone: true, melody: [0, 2, 3, 5, 7, 9, 10], lead: 'flute', bells: true },
   ww1: { key: 110, chords: [[0, 3, 7], [-4, 0, 3], [-7, -3, 0], [-5, -1, 2]], pad: 'sawtooth', cutoff: 700, timpani: true },
   ww2: { key: 110, chords: [[0, 3, 7], [5, 8, 12], [-4, 0, 3], [-5, -1, 2]], pad: 'sawtooth', cutoff: 800, timpani: true, snare: true },

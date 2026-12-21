@@ -2,7 +2,7 @@
 // environment (never in a file):
 //   SUPABASE_ACCESS_TOKEN=sbp_… node tools/mp-deploy.mjs [--measure-only] [--skip-measure] [--ticks=8] [--interval=auto]
 // It:
-//   0. (step 14) runs docs/supabase-multiplayer-14.sql first (chat, events,
+//   0. (steps 14, 16) runs docs/supabase-multiplayer-14.sql and -16.sql first (chat, events,
 //      push), so the new function finds its tables, and creates the VAPID key
 //      pair for browser push once: the private key only as a function secret
 //      (never printed or written to disk), the public one in private.push_config
@@ -52,6 +52,8 @@ if (!args.includes('--measure-only')) {
   }
   console.log('0. docs/supabase-multiplayer-14.sql');
   await sql(readFileSync(new URL('docs/supabase-multiplayer-14.sql', root), 'utf8'));
+  console.log('0. docs/supabase-multiplayer-16.sql (alliance groups, friends, new eras)');
+  await sql(readFileSync(new URL('docs/supabase-multiplayer-16.sql', root), 'utf8'));
   const key = await sql('select public_key from private.push_config where id = 1');
   if (!key.length || args.includes('--new-vapid')) {
     console.log('0b. VAPID keys for browser push (private key: function secret only; not printed)');

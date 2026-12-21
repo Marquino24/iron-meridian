@@ -60,6 +60,26 @@ const CASTLE = `<g fill="#f4c430" stroke="#6b4a08" stroke-width="2">
 <path d="M141 165v-28a9 9 0 0 1 18 0v28z" fill="#2a4fa0"/>
 <path d="M112 100h6v-10h-6zM147 90h6v-12h-6zM182 100h6v-10h-6zM110 135h8v-12h-8zM182 135h8v-12h-8z" fill="#2a4fa0"/>`;
 
+// Step 16 eras.
+const usStar = (cx, cy, r) => {
+  let d = '';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.382 : r;
+    d += `${i ? 'L' : 'M'}${(cx + rr * Math.cos(a)).toFixed(2)} ${(cy + rr * Math.sin(a)).toFixed(2)}`;
+  }
+  return `<path d="${d}z" fill="#fff"/>`;
+};
+/** A US flag: `stripes` stripes, and stars in the canton laid out in `rows` (counts per row). */
+const usFlag = (stripes, rows) => {
+  const h = 200, w = 380, sh = h / stripes, ch = sh * 7, cw = w * 0.4;
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#fff"/>`;
+  for (let i = 0; i < stripes; i += 2) out += `<rect y="${(i * sh).toFixed(2)}" width="${w}" height="${sh.toFixed(2)}" fill="#b22234"/>`;
+  out += `<rect width="${cw.toFixed(2)}" height="${ch.toFixed(2)}" fill="#3c3b6e"/>`;
+  const rh = ch / rows.length;
+  rows.forEach((n, r) => { for (let c = 0; c < n; c++) out += usStar(((c + 0.5) * cw) / n, (r + 0.5) * rh, Math.min(rh, cw / n) * 0.38); });
+  return `${out}</svg>`;
+};
+
 export const CUSTOM_FLAGS = {
   // British India (Star of India ensign): the Red Ensign defaced with the Star of India.
   'star-of-india': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60"><rect width="120" height="60" fill="#c8102e"/>${UNION}${starOfIndia(90, 30, 19)}</svg>`,
@@ -100,4 +120,15 @@ export const CUSTOM_FLAGS = {
   arpad: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200">${Array.from({ length: 8 }, (_, i) => `<rect y="${i * 25}" width="300" height="25" fill="${i % 2 ? '#ffffff' : '#c8102e'}"/>`).join('')}</svg>`,
   // Burgundy ancien: bendy of six or and azure, a bordure gules.
   'burgundy-ancien': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><defs><clipPath id="c"><rect width="300" height="200"/></clipPath></defs><g clip-path="url(#c)"><rect width="300" height="200" fill="#f4c430"/><g transform="rotate(33.7 150 100)">${Array.from({ length: 4 }, (_, i) => `<rect x="-200" y="${-130 + i * 120}" width="700" height="60" fill="#1f3f9e"/>`).join('')}</g></g><rect x="9" y="9" width="282" height="182" fill="none" stroke="#c8102e" stroke-width="18"/></svg>`,
+  // France moderne (from 1376): azure, three fleurs-de-lis or.
+  'france-moderne': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><rect width="300" height="200" fill="#1f3f9e"/>${[[100, 70], [200, 70], [150, 148]].map(([x, y]) => `<path d="${FLEUR}" transform="translate(${x} ${y}) scale(2.2)" fill="#f4c430"/>`).join('')}</svg>`,
+  // Teutonic Order: argent, a cross sable.
+  teutonic: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><rect width="300" height="200" fill="#fff"/><path d="M125 0h50v200h-50zM0 75h300v50h-300z" fill="#111"/></svg>`,
+  // Habsburg colors: black over gold.
+  habsburg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><rect width="300" height="100" fill="#111"/><rect y="100" width="300" height="100" fill="#f4c430"/></svg>`,
+  // The first Union Flag (1606–1801): St George over St Andrew, before St Patrick's saltire.
+  'union-1606': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150"><rect width="300" height="150" fill="#012169"/><path d="M0 0L300 150M300 0L0 150" stroke="#fff" stroke-width="30"/><path d="M150 0v150M0 75h300" stroke="#fff" stroke-width="50"/><path d="M150 0v150M0 75h300" stroke="#c8102e" stroke-width="30"/></svg>`,
+  // United States: 15 stars and 15 stripes (1795–1818), 38 stars (1877–1890).
+  'us-15': usFlag(15, [3, 3, 3, 3, 3]),
+  'us-38': usFlag(13, [8, 7, 8, 7, 8]),
 };

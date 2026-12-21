@@ -110,6 +110,7 @@
     <div class="menu-panel screen-left">
       <div class="eyebrow">STRATEGIC COMMAND TERMINAL // BUILD 0.7.1</div>
       <h1 class="menu-title">IRON<span>MERIDIAN</span></h1>
+      <div id="menu-art" class="menu-art" aria-hidden="true"></div>
       <nav class="menu-list" aria-label="Main menu">
         <button type="button" class="menu-item resume" data-menu="resume" hidden><span>Resume game</span><small id="resume-detail"></small></button>
         <button type="button" class="menu-item continue" data-menu="continue" hidden><span>Continue</span><small id="continue-detail"></small></button>
@@ -118,6 +119,7 @@
         <button type="button" class="menu-item primary" data-menu="single"><span>Single Player</span><small>Seven eras, any nation</small></button>
         <button type="button" class="menu-item" data-menu="multi" disabled><span>Multiplayer</span><em>Coming soon</em></button>
         <button type="button" class="menu-item sandbox-item" data-menu="sandbox"><span>Sandbox</span><small>Paint borders, spawn armies, bend the rules</small></button>
+        <button type="button" class="menu-item sandbox-item ultra-item" data-menu="ultra"><span>Ultra Sandbox</span><small>A sandbox with no upgrade limits: buildings and units level up forever</small></button>
         <button type="button" class="menu-item" data-menu="settings"><span>Settings</span></button>
         <button type="button" class="menu-item admin-item" data-open-admin hidden><span>Admin</span><small>Beta testers</small></button>
         <button type="button" class="menu-item quiet" data-menu="signout" hidden><span>Sign out</span></button>
@@ -187,6 +189,7 @@
       </div>
 
       <div id="map-stats" class="map-stats"></div>
+      <div id="nation-hero" class="nation-hero" hidden aria-live="polite"></div>
 
       <div class="picker-head">
         <div class="section-title">NATION</div>

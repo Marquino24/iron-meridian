@@ -62,6 +62,7 @@ export class GameState {
     this.selectedArmyId = -1;
     this.armyGroup = null;        // Set of army ids picked together (box selection), or null
     this.sandbox = false;         // sandbox game: free tools, faster clock
+    this.ultra = false;           // Ultra Sandbox (step 16): a sandbox with no upgrade level limits
     this.clock = { time: START_DATE, start: START_DATE, speed: 1 };
   }
 
@@ -182,6 +183,13 @@ export class GameState {
     if (this.sandbox === !!on) return;
     this.sandbox = !!on;
     if (!this.speeds.includes(this.clock.speed)) this.setSpeed(1);
+    this.events.emit('mode', this.sandbox);
+  }
+
+  /** Ultra Sandbox on or off (a sandbox game with no upgrade level limits). */
+  setUltra(on) {
+    if (this.ultra === !!on) return;
+    this.ultra = !!on;
     this.events.emit('mode', this.sandbox);
   }
 

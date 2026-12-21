@@ -43,6 +43,7 @@ export class Research {
     this.byId = Object.fromEntries(this.tree.map((t) => [t.id, t]));
     this.era = era;
     this.nations = new Map(); // nation → { done, active: [{ id, done, total }], fx }
+    this.ultra = new Map();   // Ultra Sandbox: nation → extra unit levels per role
   }
 
   of(nation) {
@@ -75,8 +76,36 @@ export class Research {
     return fx;
   }
 
-  unitLevel(nation, role) { return this.effects(nation).units[role] ?? 1; }
-  maxBuildingLevel(nation, type) { return this.effects(nation).buildings[type] ?? BASE_MAX_BUILDING; }
+  unitLevel(nation, role) { return (this.effects(nation).units[role] ?? 1) + (this.ultra.get(nation)?.[role] ?? 0); }
+
+  // --- Ultra Sandbox (step 16): unit levels past 3, bought one at a time ---------------------
+  /** Extra levels bought for a role. */
+  ultraLevels(nation) { return this.ultra.get(nation) ?? { inf: 0, mob: 0, rng: 0, nav: 0 }; }
+  /** The price of the next extra level for a role: it grows ×1.6 each time. */
+  ultraCost(nation, role) {
+    const k = this.ultraLevels(nation)[role] ?? 0, f = 1.6 ** k;
+    const c = { money: Math.round(1500 * f), steel: Math.round(300 * f) };
+    return Object.fromEntries(Object.entries(c).filter(([key]) => this.economy.set.keys.includes(key)));
+  }
+  /** Buy the next level for a role (Ultra Sandbox only). → { ok, error? } */
+  buyUltra(nation, role) {
+    if (!this.state.ultra) return { ok: false, error: 'Only in Ultra Sandbox.' };
+    if (!['inf', 'mob', 'rng', 'nav'].includes(role)) return { ok: false, error: 'No such unit role.' };
+    if ((this.effects(nation).units[role] ?? 1) < 3) return { ok: false, error: 'Research level 3 for this unit first.' };
+    const cost = this.ultraCost(nation, role);
+    if (!this.economy.canAfford(nation, cost)) return { ok: false, error: 'Not enough resources.' };
+    this.economy.spend(nation, cost);
+    const u = { ...this.ultraLevels(nation) };
+    u[role] = (u[role] ?? 0) + 1;
+    this.ultra.set(nation, u);
+    this.state.events.emit('research', { nation, ultra: role, level: this.unitLevel(nation, role) });
+    return { ok: true, level: this.unitLevel(nation, role) };
+  }
+  /** Level II until the tech for III is done; then III, or no limit in Ultra Sandbox (`max`, step 16). */
+  maxBuildingLevel(nation, type, max = 3) {
+    const lv = this.effects(nation).buildings[type] ?? BASE_MAX_BUILDING;
+    return lv >= 3 ? Math.max(lv, max) : lv;
+  }
   prodMult(nation, key) { const p = this.effects(nation).prod; return 1 + ((p[key] ?? 0) + (p.all ?? 0)) / 100; }
   moveMult(nation) { return 1 + this.effects(nation).move / 100; }
   defenseMult(nation) { return 1 + this.effects(nation).defense / 100; }
