@@ -269,7 +269,13 @@ export const ICONS = {
 /** Map-marker icon per era and unit role. */
 const UNIT_ICON = {
   rome: { inf: 'scutum', rng: 'bow', mob: 'horse', nav: 'galley' },
+  alexander: { inf: 'scutum', rng: 'bow', mob: 'horse', nav: 'galley' },
+  viking: { inf: 'kite', rng: 'bow', mob: 'horse', nav: 'galley' },
   medieval: { inf: 'kite', rng: 'bow', mob: 'greathelm', nav: 'cog' },
+  mongol: { inf: 'kite', rng: 'bow', mob: 'horse', nav: 'cog' },
+  discovery: { inf: 'kite', rng: 'bow', mob: 'greathelm', nav: 'cog' },
+  napoleon: { inf: 'brodie', rng: 'fieldgun', mob: 'horse', nav: 'cog' },
+  empires: { inf: 'brodie', rng: 'fieldgun', mob: 'horse', nav: 'warship' },
   ww1: { inf: 'brodie', rng: 'fieldgun', mob: 'horse', nav: 'warship' },
   ww2: { inf: 'stahlhelm', rng: 'fieldgun', mob: 'tank', nav: 'warship' },
   coldwar: { inf: 'apc', rng: 'howitzer', mob: 'mbt', nav: 'warship' },
@@ -312,7 +318,7 @@ let iconEra = 'ww2', iconIndustrial = true;
 /** Which era's unit and building pictures the HUD shows (set when a map loads). */
 export function setIconEra(eraId) {
   iconEra = eraId ?? 'modern';
-  iconIndustrial = !['rome', 'medieval'].includes(iconEra);
+  iconIndustrial = !['alexander', 'rome', 'viking', 'medieval', 'mongol', 'discovery', 'napoleon'].includes(iconEra);
 }
 /** Inline SVG of a unit role (Legion shield in Rome, tank in WWII…). */
 export const roleIcon = (role) => svgIcon(unitIcon(iconEra, role), 'ico ico-unit');

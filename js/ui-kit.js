@@ -33,6 +33,12 @@ export function roman(n) {
   return out;
 }
 export const ROMAN = new Proxy([], { get: (t, k) => (typeof k === 'string' && /^\d+$/.test(k) ? roman(Number(k)) : t[k]) });
+export const MONTHS3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** An in-game year: "323 BC" (year −322: there is no year 0), "AD 117", "1939". */
+export const gameYear = (y) => (y <= 0 ? `${1 - y} BC` : y < 1000 ? `AD ${y}` : String(y));
+/** An in-game date: "1 Sep 1939", "11 Jun 323 BC". */
+export const gameDate = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MONTHS3[d.getUTCMonth()]} ${gameYear(d.getUTCFullYear())}`; };
+
 export const ROLE_LABEL = { inf: 'Infantry', mob: 'Mobile', rng: 'Ranged', nav: 'Naval' };
 /** Unit-role pictures for the current era (inline SVG), read like a map: ROLE_GLYPH.inf. */
 export const ROLE_GLYPH = new Proxy({}, { get: (_, role) => roleIcon(role) });

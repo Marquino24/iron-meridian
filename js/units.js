@@ -46,6 +46,60 @@ export const ROSTERS = {
       u('trireme', 'nav', 'Trireme', 12, 10, 120, 8, { money: 120, food: 30, steel: 30, manpower: 400 }, 72),
     ],
   },
+  alexander: {
+    transport: 5,
+    units: [
+      u('phalanx', 'inf', 'Phalanx', 10, 15, 100, 4, { money: 60, food: 40, steel: 20, manpower: 800 }, 48),
+      u('peltasts', 'rng', 'Peltasts', 13, 6, 70, 4.5, { money: 55, food: 30, steel: 10, manpower: 500 }, 36),
+      u('companions', 'mob', 'Companion Cavalry', 15, 8, 80, 8, { money: 100, food: 60, steel: 20, manpower: 500 }, 60),
+      u('trireme', 'nav', 'Trireme', 12, 10, 120, 8, { money: 120, food: 30, steel: 30, manpower: 400 }, 72),
+    ],
+  },
+  viking: {
+    transport: 7,
+    units: [
+      u('huscarls', 'inf', 'Huscarls', 12, 13, 100, 4, { money: 70, food: 40, steel: 25, manpower: 700 }, 48),
+      u('archers', 'rng', 'Archers', 13, 6, 70, 4, { money: 55, food: 30, steel: 10, manpower: 500 }, 36),
+      u('horsemen', 'mob', 'Mounted Warriors', 14, 9, 85, 7.5, { money: 110, food: 55, steel: 30, manpower: 500 }, 60),
+      u('longship', 'nav', 'Longship', 11, 9, 110, 11, { money: 100, food: 30, steel: 20, manpower: 300 }, 60),
+    ],
+  },
+  mongol: {
+    transport: 6,
+    units: [
+      u('spearmen', 'inf', 'Spearmen', 10, 14, 100, 4, { money: 60, food: 40, steel: 20, manpower: 800 }, 48),
+      u('crossbows', 'rng', 'Crossbowmen', 15, 6, 70, 4, { money: 70, food: 30, steel: 15, manpower: 500 }, 48),
+      u('horsearchers', 'mob', 'Horse Archers', 15, 8, 85, 9, { money: 110, food: 70, steel: 20, manpower: 500 }, 60),
+      u('junk', 'nav', 'War Junk', 11, 12, 130, 9, { money: 130, food: 30, steel: 25, manpower: 300 }, 72),
+    ],
+  },
+  discovery: {
+    transport: 8,
+    units: [
+      u('pikemen', 'inf', 'Pikemen', 11, 15, 100, 4, { money: 70, food: 40, steel: 25, manpower: 800 }, 48),
+      u('arquebus', 'rng', 'Arquebusiers', 16, 6, 70, 4, { money: 80, food: 30, steel: 20, manpower: 500 }, 48),
+      u('gendarmes', 'mob', 'Gendarmes', 16, 10, 90, 7, { money: 140, food: 50, steel: 40, manpower: 400 }, 72),
+      u('caravel', 'nav', 'Caravel', 12, 12, 140, 11, { money: 140, food: 30, steel: 30, manpower: 300 }, 84),
+    ],
+  },
+  napoleon: {
+    transport: 10,
+    units: [
+      u('line', 'inf', 'Line Infantry', 12, 15, 100, 4.5, { money: 75, food: 40, steel: 15, manpower: 900 }, 36),
+      u('cannon', 'rng', 'Field Artillery', 17, 6, 80, 3.5, { money: 110, food: 20, steel: 40, manpower: 500 }, 60),
+      u('hussars', 'mob', 'Hussars', 14, 8, 80, 8.5, { money: 100, food: 60, steel: 10, manpower: 600 }, 48),
+      u('shipofline', 'nav', 'Ship of the Line', 22, 22, 220, 12, { money: 320, food: 30, steel: 120, manpower: 800 }, 168),
+    ],
+  },
+  empires: {
+    transport: 13,
+    units: [
+      u('riflemen', 'inf', 'Riflemen', 12, 16, 100, 4.5, { money: 80, food: 40, steel: 10, manpower: 1000 }, 36),
+      u('artillery', 'rng', 'Breech-Loading Artillery', 18, 6, 80, 3, { money: 120, food: 20, steel: 40, manpower: 600 }, 60),
+      u('lancers', 'mob', 'Lancers', 13, 8, 80, 8, { money: 90, food: 60, steel: 5, manpower: 600 }, 48),
+      u('ironclad', 'nav', 'Ironclad', 26, 26, 260, 16, { money: 420, food: 20, steel: 170, oil: 40, manpower: 1000 }, 216),
+    ],
+  },
   medieval: {
     transport: 6,
     units: [

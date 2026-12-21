@@ -12,7 +12,7 @@
  */
 
 import { buildingSvg } from './icons.js';
-import { esc, fmtNum, fmtHours, costHtml, ROLE_LABEL, ROLE_GLYPH, BEATS, ROMAN, bar } from './ui-kit.js';
+import { esc, fmtNum, fmtHours, costHtml, ROLE_LABEL, ROLE_GLYPH, BEATS, ROMAN, bar, gameDate } from './ui-kit.js';
 import { RESOURCES } from './resources.js';
 import { BUILDINGS } from './buildings.js';
 
@@ -387,7 +387,7 @@ export class CommandUI {
         <button type="button" class="btn ghost wide" data-cmd="offer-peace" data-nation="${n.id}">Negotiate peace</button>`;
     } else if (truce != null) {
       const d = new Date(truce);
-      action = `<div class="war-state truce">☮ Truce until ${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}: no war can be declared before then</div>`;
+      action = `<div class="war-state truce">☮ Truce until ${gameDate(truce)}: no war can be declared before then</div>`;
     } else if (this.confirmWar === n.id) {
       action = `<div class="confirm">
         <p>Declare war on <b>${esc(n.name)}</b>? Your armies can then enter its land, and its garrisons will fight back.</p>

@@ -161,6 +161,13 @@ export class Economy {
         tech[k] = total[k] * (m - 1);
         total[k] *= m;
       }
+      // Step 16 signatures: buildings (Age of Empires), conscription at war (Napoleonic), trade at peace (Discovery).
+      const fx = (k) => this.research.fx(nationId, k);
+      if (fx('industry')) for (const k of keys) { const extra = t.built[k] * f * fx('industry') / 100; tech[k] += extra; total[k] += extra; }
+      const C = this.research.armies?.combat;
+      const atWar = C ? C.enemiesOf(nationId).length > 0 : false;
+      if (fx('conscription') && atWar && keys.includes('manpower')) { const extra = total.manpower * fx('conscription') / 100; tech.manpower += extra; total.manpower += extra; }
+      if (fx('mercantile') && !atWar) { const extra = total.money * fx('mercantile') / 100; tech.money += extra; total.money += extra; }
       const cyber = this.cyberHit(nationId);
       if (cyber && keys.includes('money')) { tech.money -= total.money * cyber; total.money *= 1 - cyber; }
       // Synthetic production (e.g. fuel from steel).

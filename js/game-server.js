@@ -150,6 +150,8 @@ export async function tickGame(store, gameId, { now = Date.now(), maxHours = MAX
     sim.victory.start({ mode: game.win_mode ?? 'points', timeLimit: game.time_limit ?? 0, dominationPct: 40 });
   }
   lap('restore');
+  // Multiplayer alliances (step 16): members of one group are allied; stores without the table give none.
+  sim.diplomacy.syncCoalitions(await store.coalitions?.(gameId) ?? []);
   state.playerNationId = -1;
   // Proposals between people wait proposal_hours of real time (commands.js).
   state.realNow = now;

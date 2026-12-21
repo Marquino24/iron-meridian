@@ -62,6 +62,7 @@ import { Onboarding } from './onboarding.js';
 import { Tips } from './tips.js';
 import { Tutorial, SCENARIO, setupScenario } from './tutorial.js';
 import { GameAudio } from './audio.js';
+import { gameDate } from './ui-kit.js';
 import { Feel } from './feel.js';
 import { registerApp, installHint } from './pwa.js';
 
@@ -711,7 +712,7 @@ async function loadGame(save) {
   const cap = state.getProvince(state.playerNation?.capitalId);
   const own = cap?.owner === state.playerNationId ? cap : state.provincesOf(state.playerNationId)[0];
   if (own) { state.setSelected(own.id); focusOn(own.center.x, own.center.y, Math.max(camera.refZoom * 1.5, detailZoom(80)), 1.0); }
-  notice(`Loaded ${m.nationName}, ${new Date(m.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}. Paused: pick a speed (or press Space) to play.`);
+  notice(`Loaded ${m.nationName}, ${gameDate(m.date)}. Paused: pick a speed (or press Space) to play.`);
   renderer.requestRender();
 }
 

@@ -17,6 +17,7 @@ resized and saved as WebP:
 
 The requests are paced (Commons rate-limits): a full run takes a few minutes.
 """
+import html
 import io, json, re, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 from PIL import Image
@@ -139,7 +140,7 @@ def file_of(src):
 
 def short_artist(a):
     """An author credit short enough for a caption: the name, without notes like "Feel free to use…"."""
-    a = re.sub(r'\s+', ' ', a or '').strip()
+    a = re.sub(r'\s+', ' ', html.unescape(a or '')).strip()               # "Read &amp; Co." → "Read & Co."
     a = re.sub(r'^\S+\.(jpe?g|png|tiff?)\s*:\s*', '', a, flags=re.I)        # "File.jpg: Name" (a derivative's source)
     a = re.sub(r'^(.+?)\1$', r'\1', a)                                        # "Unknown authorUnknown author"
     a = re.sub(r'^(this photo was taken by|photo by|photograph by|by)\s+', '', a, flags=re.I)

@@ -117,6 +117,9 @@ export class MultiplayerClient {
     const rows = await this.net.roster(this.game.id).catch(() => null);
     if (!rows || !this.game) return;
     this.state.mpPlayers = new Map(rows.map((r) => [r.nation_id, r]));
+    // Friends' nations (step 16): a tag in diplomacy, not a treaty.
+    const friends = this.net.gameFriends ? await this.net.gameFriends(this.game.id).catch(() => []) : [];
+    this.state.mpFriends = new Set(friends);
     this.state.events.emit('mp:roster', this.state.mpPlayers);
   }
 

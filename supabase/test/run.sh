@@ -28,6 +28,12 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-14.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f multiplayer-14.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-14.sql
 psql -q -t -A -d "$DB" -c "select 'chat messages kept after re-run: ' || count(*) from public.game_chat"
+# Step 16: run twice, then its tests, then once more.
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-16.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-16.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f multiplayer-16.sql
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-16.sql
+psql -q -t -A -d "$DB" -c "select 'alliances kept after re-run: ' || count(*) from public.coalitions"
 # The deploy tool runs 11B again after 14: players must still be able to mark events read.
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../../docs/supabase-multiplayer-11b.sql
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -c "do \$\$ begin if not has_column_privilege('authenticated', 'public.game_players', 'read_events_to', 'UPDATE') then raise exception 'FAIL: 11B after 14 took away the read_events_to grant'; end if; raise notice 'ok   11B after 14: players can still mark events read'; end \$\$;"

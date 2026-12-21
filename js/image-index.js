@@ -37,7 +37,7 @@ export const ERA_IMAGES = {
   },
   "empires": {
     "file": "assets/images/era-empires.webp",
-    "credit": "Read &amp · Public domain · Wikimedia Commons",
+    "credit": "Read & Co. · Public domain · Wikimedia Commons",
     "title": "The_Crystal_Palace_in_Hyde_Park_for_Grand_International_Exhibition_of_1851.jpg"
   },
   "ww1": {

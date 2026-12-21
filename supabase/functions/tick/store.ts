@@ -36,6 +36,12 @@ export class SupabaseStore {
   async game(id: string) { return must(await this.db.from('games').select('*').eq('id', id).maybeSingle()); }
   async players(id: string) { return must(await this.db.from('game_players').select('*').eq('game_id', id)); }
   async state(id: string) { return must(await this.db.from('game_states').select('tick, state').eq('game_id', id).maybeSingle()); }
+  /** Alliance members (docs/supabase-multiplayer-16.sql); none before that file has run. */
+  async coalitions(id: string) {
+    const r = await this.db.from('coalition_members').select('coalition_id, nation_id, coalitions(name)').eq('game_id', id);
+    if (r.error) return [];
+    return (r.data ?? []).map((m: any) => ({ coalition_id: m.coalition_id, name: m.coalitions?.name ?? 'Alliance', nation_id: m.nation_id }));
+  }
   async pending(id: string) {
     return must(await this.db.from('game_commands').select('*').eq('game_id', id).eq('status', 'pending').order('id').limit(500));
   }

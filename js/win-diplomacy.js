@@ -45,6 +45,13 @@ export class DiplomacyWindow {
   get D() { return this.sim.diplomacy; }
   get me() { return this.state.playerNationId; }
   /** The player of nation `id` in a multiplayer game (another person), or null. */
+  /** Step 16 tags: your multiplayer alliance group, and friends (no treaty). */
+  tags(id) {
+    const me = this.state.playerNationId;
+    const group = this.sim.diplomacy.sameCoalition?.(me, id) ? this.sim.diplomacy.coalitionOf(me) : null;
+    return (group ? ` <span class="dip-group" title="In your alliance ${esc(group.name)}">${esc(group.name)}</span>` : '')
+      + (this.state.mpFriends?.has(id) ? ' <span class="dip-friend" title="Your friend plays this nation (not a treaty)">FRIEND</span>' : '');
+  }
   player(id) { const p = this.state.mpPlayers?.get(id); return p && !p.me ? p : null; }
 
   /** Offers waiting: to me (any sender), and mine to other players. */
@@ -103,7 +110,8 @@ export class DiplomacyWindow {
     const { incoming, outgoing } = this.pending();
     const offers = [...incoming, ...outgoing].map((o) => `${o.id}:${Math.round(((o.expires ?? 0) - Date.now()) / 60000)}`).join(',');
     const players = [...(this.state.mpPlayers?.values() ?? [])].map((p) => `${p.nation_id}${p.name}`).join(',');
-    return [this.filter, this.sort, this.dir, this.sel, this.me, D.version, day, this.sim.combat.wars.size, this.confirmWar, JSON.stringify(this.trade), this.joinTarget, stock, offers, players].join('|');
+    const friends = [...(this.state.mpFriends ?? [])].join(',');
+    return [this.filter, this.sort, this.dir, this.sel, this.me, D.version, day, this.sim.combat.wars.size, this.confirmWar, JSON.stringify(this.trade), this.joinTarget, stock, offers, players, friends, D.coalitions?.size ?? 0].join('|');
   }
 
   subtitle() {
@@ -129,7 +137,7 @@ export class DiplomacyWindow {
         <div class="grid-wrap"><table class="win-table dip-table">
           <thead><tr><th class="c-name">Nation</th><th>Relation</th><th>Opinion of you</th><th>Power</th></tr></thead>
           <tbody>${rows.map((r) => `<tr data-nation="${r.id}" class="${r.id === this.sel ? 'sel' : ''}">
-            <td class="c-name"><canvas class="flag" data-flag="${r.id}" width="30" height="20"></canvas>${esc(r.n.name)}${this.player(r.id) ? ` <span class="dip-player" title="Played by ${esc(this.player(r.id).name)}">${esc(this.player(r.id).name)}</span>` : ''}</td>
+            <td class="c-name"><canvas class="flag" data-flag="${r.id}" width="30" height="20"></canvas>${esc(r.n.name)}${this.player(r.id) ? ` <span class="dip-player" title="Played by ${esc(this.player(r.id).name)}">${esc(this.player(r.id).name)}</span>` : ''}${this.tags(r.id)}</td>
             <td><span class="rel rel-${r.rel}">${RELATION_LABEL[r.rel]}</span></td>
             <td>${opCell(r.op)}</td>
             <td class="num">${(r.power / myPower).toFixed(r.power / myPower < 10 ? 1 : 0)}×</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nobody here yet.</td></tr>'}</tbody>
@@ -154,6 +162,7 @@ export class DiplomacyWindow {
     const war = rel === 'war';
     const human = this.player(id);
     const treatyBtn = (type) => {
+      if (D.has(me, id, type) && type === 'alliance' && D.sameCoalition?.(me, id)) return `<button type="button" class="btn small ghost" disabled title="Leave the alliance group in the lobby to end this">Alliance group</button>`;
       if (D.has(me, id, type)) return `<button type="button" class="btn small ghost" data-cancel="${type}">Cancel ${esc(TREATIES[type].short.toLowerCase())}</button>`;
       if (type !== 'alliance' && D.has(me, id, 'alliance')) return '';
       if (human) return `<button type="button" class="btn small" data-propose="${type}" ${war ? 'disabled' : ''} title="${esc(war ? 'At war.' : `${human.name} decides.`)}">Propose ${esc(TREATIES[type].short.toLowerCase())}<small>they decide</small></button>`;
@@ -191,7 +200,9 @@ export class DiplomacyWindow {
           <button type="button" class="btn small ghost" data-gift ${war ? 'disabled' : ''}>Send as a gift</button></div>
       </div>
       <div class="section-title">War and peace</div>
-      <div class="btn-row wrap">${war
+      <div class="btn-row wrap">${D.sameCoalition?.(me, id) && !war
+        ? `<p class="hint-line">In your alliance ${esc(D.coalitionOf(me).name)}: leave it in the lobby before you can go to war with them.</p>`
+        : war
         ? '<button type="button" class="btn small" data-peace>Negotiate peace</button>'
         : this.confirmWar
           ? `<p class="hint-line warn">${breaking ? `This breaks your ${truce != null && !D.treatiesOf(me, id).length ? 'truce' : 'treaty'}: every nation will think less of you.` : 'Their allies will join the war.'}</p>

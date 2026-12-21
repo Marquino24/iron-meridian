@@ -16,7 +16,7 @@ CC BY-SA images are adapted (cropped, resized); the adapted files are shared und
 | era | mongol | [YuanEmperorAlbumGenghisPortrait.jpg](https://commons.wikimedia.org/wiki/File:YuanEmperorAlbumGenghisPortrait.jpg) | Unknown author | Public domain |
 | era | discovery | [Landing_of_Columbus_(2)_(cropped).jpg](https://commons.wikimedia.org/wiki/File:Landing_of_Columbus_(2)_(cropped).jpg) | John Vanderlyn | Public domain |
 | era | napoleon | [La_bataille_d'Austerlitz._2_decembre_1805_(François_Gérard).jpg](https://commons.wikimedia.org/wiki/File:La_bataille_d%27Austerlitz._2_decembre_1805_(Fran%C3%A7ois_G%C3%A9rard).jpg) | François Gérard | Public domain |
-| era | empires | [The_Crystal_Palace_in_Hyde_Park_for_Grand_International_Exhibition_of_1851.jpg](https://commons.wikimedia.org/wiki/File:The_Crystal_Palace_in_Hyde_Park_for_Grand_International_Exhibition_of_1851.jpg) | Read &amp | Public domain |
+| era | empires | [The_Crystal_Palace_in_Hyde_Park_for_Grand_International_Exhibition_of_1851.jpg](https://commons.wikimedia.org/wiki/File:The_Crystal_Palace_in_Hyde_Park_for_Grand_International_Exhibition_of_1851.jpg) | Read & Co. | Public domain |
 | era | ww1 | [Going_over_the_top_01.jpg](https://commons.wikimedia.org/wiki/File:Going_over_the_top_01.jpg) | Ivor Castle | Public domain |
 | era | ww2 | [Into_the_Jaws_of_Death_23-0455M_edit.jpg](https://commons.wikimedia.org/wiki/File:Into_the_Jaws_of_Death_23-0455M_edit.jpg) | Chief Photographer's Mate | Public domain |
 | era | coldwar | [Berlinermauer.jpg](https://commons.wikimedia.org/wiki/File:Berlinermauer.jpg) | Noir | CC BY-SA 3.0 |

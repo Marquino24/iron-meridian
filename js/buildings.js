@@ -53,6 +53,12 @@ export const BUILDINGS = {
 /** Era-flavored names. */
 const NAMES = {
   rome: { farm: 'Latifundium', mine: 'Iron Mine', barracks: 'Castra', port: 'Harbor', fort: 'Walls', roads: 'Roman Roads' },
+  alexander: { farm: 'Estates', mine: 'Iron Mine', barracks: 'Gymnasium', port: 'Harbor', fort: 'Walls', roads: 'Royal Roads' },
+  viking: { farm: 'Homesteads', mine: 'Bog Iron', barracks: 'Mead Hall', port: 'Longship Harbor', fort: 'Ringfort', roads: 'Trackways' },
+  mongol: { farm: 'Pastures', mine: 'Iron Mine', barracks: 'Garrison', port: 'Harbor', fort: 'Fortress', roads: 'Yam Stations' },
+  discovery: { farm: 'Plantations', mine: 'Foundry', barracks: 'Armory', port: 'Shipyard', fort: 'Star Fort', roads: 'Roads' },
+  napoleon: { farm: 'Farms', mine: 'Foundry', barracks: 'Barracks', port: 'Dockyard', fort: 'Fortress', roads: 'Turnpikes' },
+  empires: { farm: 'Farms', mine: 'Factory', oilwell: 'Oil Well', barracks: 'Barracks', port: 'Naval Station', fort: 'Fortifications', roads: 'Railways' },
   medieval: { farm: 'Manor Farm', mine: 'Iron Mine', barracks: 'Barracks', port: 'Harbor', fort: 'Castle Walls', roads: 'Roads' },
   ww1: { farm: 'Farms', mine: 'Factory', oilwell: 'Oil Well', barracks: 'Barracks', port: 'Port', fort: 'Fortifications', roads: 'Railways' },
   coldwar: { farm: 'Agriculture', mine: 'Factory', oilwell: 'Oil Field', barracks: 'Military Base', port: 'Naval Base', fort: 'Fortifications', roads: 'Infrastructure' },

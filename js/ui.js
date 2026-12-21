@@ -16,6 +16,7 @@ import { TERRAIN, AREA_KM2_PER_UNIT, gridRef, STATURE } from './map.js';
 import { drawFlag } from './flags.js';
 import { colonyOf, provinceFlag } from './colonies.js';
 import { ERAS } from './eras.js';
+import { gameYear } from './ui-kit.js';
 import { eraArt, cityArt, artHtml } from './art.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -24,7 +25,7 @@ const pad = (n, w = 2) => String(n).padStart(w, '0');
 /** Province/nation area: true km² on real maps, the fictional scale otherwise. */
 const fmtKm2 = (km2) => `${km2 >= 1000 ? Math.round(km2 / 100) * 100 : Math.max(1, Math.round(km2))} km²`.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const fmtArea = (units, km2) => fmtKm2(km2 ?? units * AREA_KM2_PER_UNIT);
-const fmtYear = (y) => (y < 1000 ? `AD ${y}` : String(y));
+const fmtYear = gameYear;
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

@@ -372,6 +372,37 @@ export class Combat {
   }
 
   /** One hour of fighting. */
+  /**
+   * Attack multiplier from step-16 era signatures: Alexander's Companions, Viking
+   * raids from the sea, Mongol horse archers, Napoleonic corps, the Maxim gun.
+   * `i` is the side (0 attacks, 1 defends).
+   */
+  signatureAttack(army, t, target, i, b) {
+    const R = this.armies.research;
+    if (!R) return 1;
+    const fx = (k) => R.fx(army.nation, k);
+    let m = 1;
+    if (i === 0 && t.role === 'mob' && fx('companions')) m *= 1 + fx('companions') / 100;
+    if (i === 0 && !b.sea && fx('raiding') && army.prev != null && this.armies.isSea(army.prev)) m *= 1 + fx('raiding') / 100;
+    if (t.role === 'mob' && target.t.role === 'inf' && fx('horseArchers')) m *= 1 + fx('horseArchers') / 100;
+    if (fx('corps') && ['inf', 'mob', 'rng'].every((r) => army.units.some((u) => this.armies.unitType(u).role === r))) m *= 1 + fx('corps') / 100;
+    if (i === 1 && t.role === 'inf' && fx('maxim')) m *= 1 + fx('maxim') / 100;
+    return m;
+  }
+
+  /** Damage taken multiplier from defensive era signatures (testudo, phalanx, tercio, ironclads). */
+  signatureGuard(t, target) {
+    const R = this.armies.research;
+    if (!R) return 1;
+    const fx = (k) => R.fx(target.army.nation, k);
+    let m = 1;
+    if (t.role === 'rng' && target.t.role === 'inf') m *= 1 - fx('testudo') / 100;
+    if (t.role === 'mob' && target.t.role === 'inf') m *= 1 - fx('phalanx') / 100;
+    if (t.role === 'mob' && target.t.role === 'rng') m *= 1 - fx('tercio') / 100;
+    if (target.t.role === 'nav') m *= 1 - fx('ironclads') / 100;
+    return m;
+  }
+
   round(b) {
     const A = this.armies;
     const units = b.sides.map((s) => {
@@ -401,8 +432,9 @@ export class Combat {
         if (b.hours <= 24 && fx(army.nation, 'recon')) attack *= 1 + fx(army.nation, 'recon') / 100;
         if (i === 0 && !b.sea && fx(def, 'radar') && army.prev != null && A.isSea(army.prev)) attack *= 1 - fx(def, 'radar') / 100;
         if (i === 0 && target.army.nation === owner && fx(owner, 'entrench')) defense *= 1 + fx(owner, 'entrench') / 100;
+        attack *= this.signatureAttack(army, t, target, i, b);
         let dmg = DAMAGE_BASE * attack * MATCHUP[t.role][target.t.role] / defense * (0.75 + Math.random() * 0.5);
-        if (t.role === 'rng' && target.t.role === 'inf') dmg *= 1 - fx(target.army.nation, 'testudo') / 100;
+        dmg *= this.signatureGuard(t, target);
         hits.push([target.u, dmg]);
       }
     }
@@ -521,6 +553,9 @@ export class Combat {
     st.setOwner(p.id, nation);
     if (from >= 0) this.warInfo.get(warKey(from, nation))?.captured.push({ pid: p.id, from, to: nation });
     if (from >= 0) this.armies.diplomacy?.onCapture(nation, from, p);
+    // Plunder (Viking Age): taking a province pays gold, more for a city or capital.
+    const plunder = from >= 0 ? this.armies.research?.fx(nation, 'plunder') ?? 0 : 0;
+    if (plunder) this.armies.economy?.spend(nation, { money: plunder * (p.isCapital ? 5 : p.isCity ? 3 : 1) }, -1);
     const player = st.playerNationId;
     const winner = st.getNation(nation), loser = st.getNation(from);
     if (nation === player || from === player) {

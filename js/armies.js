@@ -155,9 +155,12 @@ export class Armies {
   /** Speed (km/h) of the slowest unit; land armies at sea use transports. Research adds to both. */
   speedOf(army, atSea) {
     const m = this.research?.moveMult(army.nation) ?? 1;
-    if (army.kind === 'land' && atSea) return Math.round(this.roster.transport * m * 10) / 10;
+    const sig = (k) => 1 + (this.research?.fx(army.nation, k) ?? 0) / 100;
+    // Longships (Viking Age) carry armies faster; caravels (Age of Discovery) speed fleets.
+    if (army.kind === 'land' && atSea) return Math.round(this.roster.transport * m * sig('longships') * 10) / 10;
     let s = Infinity;
     for (const u of army.units) s = Math.min(s, this.unitType(u).speed);
+    if (army.kind === 'naval') s *= sig('caravels');
     return isFinite(s) ? Math.round(s * m * 10) / 10 : 1;
   }
 
@@ -178,6 +181,9 @@ export class Armies {
     // Era signatures: Roman roads, strategic railways, blitzkrieg, air interdiction.
     if (fx('roadSpeed') && (this.buildings?.level(a, 'roads') || this.buildings?.level(b, 'roads'))) h /= 1 + fx('roadSpeed') / 100;
     if (fx('railMob') && pa.owner === n && pb.owner === n) h /= 1 + fx('railMob') / 100;
+    // Step 16: forced marches over open ground (Alexander), the Mongol yam relay through conquered land.
+    if (fx('forcedMarch') && pa.terrain === 'plains' && pb.terrain === 'plains') h /= 1 + fx('forcedMarch') / 100;
+    if (fx('yam') && pb.owner === n && pb.homeOf !== n) h /= 1 + fx('yam') / 100;
     const hostile = pb.owner >= 0 && pb.owner !== n && this.combat?.atWar(n, pb.owner);
     if (hostile && fx('blitz')) h /= 1 + fx('blitz') / 100;
     if (hostile && fx('interdict', pb.owner)) h *= 1 + fx('interdict', pb.owner) / 100;
@@ -640,8 +646,10 @@ export class Armies {
     for (const army of this.list.values()) {
       if (army.seg || army.kind !== 'land' || this.isSea(army.node) || this.combat?.inBattle(army)) continue;
       const p = this.province(army.node);
-      if (p.owner !== army.nation) continue;
-      const rate = (p.isCity ? 0.03 : 0.01) * hours * (1 + (this.research?.fx(army.nation, 'heal') ?? 0) / 100);
+      // Foraging (Napoleonic): armies live off the land and recover on enemy ground too.
+      const forage = p.owner === army.nation ? 1 : (this.research?.fx(army.nation, 'forage') ?? 0) / 100;
+      if (!forage) continue;
+      const rate = (p.isCity ? 0.03 : 0.01) * hours * forage * (1 + (this.research?.fx(army.nation, 'heal') ?? 0) / 100);
       for (const u of army.units) {
         const max = this.unitType(u).hp;
         if (u.hp < max) u.hp = Math.min(max, u.hp + max * rate);

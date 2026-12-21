@@ -21,6 +21,8 @@ export const TIME_LIMITS = [0, 5, 10, 20, 50];
 /** Share of all the points on the map needed for a Victory Points win. */
 export const POINTS_SHARE = 0.1;
 export const CAPITAL_POINTS = 3;
+/** The target is at least this multiple of the largest nation's points at the start. */
+export const START_LEAD = 1.5;
 
 const DAY = 864e5;
 const YEAR = 365.25 * DAY;
@@ -59,6 +61,8 @@ export class Victory {
     this.started = true;
     this.stats.start = this.state.clock.time;
     this.refresh();
+    // The largest nation at the start (Alexander's empire, the Mongols): the target stays above it (step 16).
+    this.stats.startBest = this.scores[0]?.points ?? 0;
     this.sample();
   }
 
@@ -70,7 +74,8 @@ export class Victory {
     for (const p of this.state.provinces) if (p.isCity) t += p.isCapital ? CAPITAL_POINTS : 1;
     return t;
   }
-  get target() { return Math.max(10, Math.ceil(this.totalPoints * POINTS_SHARE)); }
+  /** 10% of all points, but at least half again what the largest nation held at the start. */
+  get target() { return Math.max(10, Math.ceil(this.totalPoints * POINTS_SHARE), Math.ceil((this.stats.startBest ?? 0) * START_LEAD)); }
   get dominationTarget() { return Math.ceil(this.state.provinces.length * this.config.dominationPct / 100); }
 
   /** Points, provinces and cities of every living nation, best first (cached per check). */

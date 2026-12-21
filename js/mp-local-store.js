@@ -22,6 +22,12 @@ export class LocalStore {
   async game(id) { return this.db().games.find((g) => g.id === id) ?? null; }
   async players(id) { return this.db().players.filter((p) => p.game_id === id); }
   async state(id) { return this.db().states[id] ?? null; }
+  /** Alliance members: [{ coalition_id, name, nation_id }] (step 16). */
+  async coalitions(id) {
+    const d = this.db();
+    const groups = new Map((d.coalitions ?? []).filter((c) => c.game_id === id).map((c) => [c.id, c]));
+    return (d.coalitionMembers ?? []).filter((m) => groups.has(m.coalition_id)).map((m) => ({ coalition_id: m.coalition_id, name: groups.get(m.coalition_id).name, nation_id: m.nation_id }));
+  }
   async pending(id) { return this.db().commands.filter((c) => c.game_id === id && c.status === 'pending').sort((a, b) => a.id - b.id); }
 
   async save(id, { state, tick, views, game, commands, aiPlayers, events = [] }) {

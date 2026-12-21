@@ -78,7 +78,7 @@ export function snapshot({ state, sim, feed }, extra = {}) {
     researchUltra: [...research.ultra],
     ultra: st.ultra,
     ai: pick(ai, ['difficulty', 'enabled', 'disabled', 'brains', 'clockHours']),
-    diplomacy: pick(diplomacy, ['treaties', 'memory', 'links', 'metBy', 'lastAny', 'lastFrom']),
+    diplomacy: pick(diplomacy, ['treaties', 'memory', 'links', 'metBy', 'lastAny', 'lastFrom', 'coalitions', 'coalitionPairs']),
     victory: pick(victory, ['config', 'over', 'continued', 'started', 'lastCheck', 'stats']),
     sandboxTools: { instant: sandbox.instant },
     feed: feed ? { items: feed.items.slice(0, 80), nextId: feed.nextId } : null,
