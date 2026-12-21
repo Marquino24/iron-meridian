@@ -14,6 +14,7 @@
 import { esc } from './ui-kit.js';
 import { ERAS, getEra, loadEraData } from './eras.js';
 import { generateMap } from './map.js';
+import { eraArt } from './art.js';
 import { SPEEDS, INACTIVE_DAYS, PROPOSAL_HOURS } from './lobby.js';
 
 const STATUS = { open: 'waiting for players', running: 'running', paused: 'paused', finished: 'ended' };
@@ -66,6 +67,7 @@ export class LobbyUI {
     if (this.view === 'game') return this.renderGame();
     const rows = this.games.map((g) => `<li class="lobby-game">
         <button type="button" class="lobby-open" data-game="${esc(g.id)}">
+          ${eraArt(g.era) ? `<img class="lg-art" src="${esc(eraArt(g.era).url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
           <span class="lg-name">${esc(g.name)}${g.mine ? ' <span class="lg-mine">JOINED</span>' : ''}</span>
           <span class="lg-meta"><span class="lg-status st-${esc(g.status)}">${esc(STATUS[g.status] ?? g.status)}</span> · ${esc(getEra(g.era)?.label ?? g.era)}${g.map_seed ? ` · seed ${esc(g.map_seed)}` : ''} · 1 day per ${Number(g.minutes_per_day)} min</span>
           <span class="lg-seats" aria-label="${g.players} of ${g.max_players} players">${g.players}/${g.max_players}</span>
@@ -143,7 +145,7 @@ export class LobbyUI {
     const g = this.game;
     const n = (id) => this.nations?.find((x) => x.id === id)?.name ?? `Nation ${id}`;
     this.el.innerHTML = `
-      <div class="lobby-game-head">
+      <div class="lobby-game-head"${eraArt(g.era) ? ` style="--art:url('${esc(eraArt(g.era).url)}')"` : ''}>
         <h3>${esc(g.name)}</h3>
         <p class="lg-meta">${esc(getEra(g.era)?.label ?? g.era)}${g.map_seed ? ` · seed ${esc(g.map_seed)}` : ''} · 1 game day per ${Number(g.minutes_per_day)} real min · ${this.taken.length}/${g.max_players} players</p>
       </div>

@@ -459,7 +459,7 @@ function renderClouds() {
 cloudsBtn.addEventListener('click', () => { settings.set('clouds', settings.values.clouds === false); renderClouds(); });
 renderClouds();
 // Army markers carry flags: redraw once an era's flag sheet arrives.
-onFlagsLoaded(() => renderer.requestRender());
+onFlagsLoaded(() => { renderer.requestRender(); ui.renderMenuArt(); ui.renderNationHero(); });
 // Inline SVG icons wherever the markup asks for one.
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = svgIcon(el.dataset.icon);
 

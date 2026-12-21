@@ -87,6 +87,13 @@ const assetTags = existsSync(assetDir)
   ? readdirSync(assetDir).filter((f) => f.endsWith('.webp')).sort().map((f) =>
     `<script type="text/plain" id="asset-${f.replace(/\.webp$/, '')}">data:image/webp;base64,${readFileSync(join(assetDir, f)).toString('base64')}</script>`)
   : [];
+// Era art and city pictures (step 16, js/art.js).
+const artDir = join(root, 'assets/images');
+if (existsSync(artDir)) {
+  for (const f of readdirSync(artDir).filter((x) => x.endsWith('.webp')).sort()) {
+    assetTags.push(`<script type="text/plain" id="asset-art-${f.replace(/\.webp$/, '')}">data:image/webp;base64,${readFileSync(join(artDir, f)).toString('base64')}</script>`);
+  }
+}
 
 const inner = [
   title,
