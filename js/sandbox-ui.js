@@ -91,6 +91,9 @@ export class SandboxUI {
     const on = this.active;
     this.el.hidden = !on;
     this.tag.hidden = !(this.state.sandbox && this.state.phase === 'playing');
+    // Ultra Sandbox (step 16): same tools, no upgrade limits.
+    this.tag.textContent = this.state.ultra ? 'ULTRA SANDBOX' : 'SANDBOX';
+    this.el.querySelector('.sb-badge').textContent = this.state.ultra ? 'ULTRA' : 'SANDBOX';
     document.body.classList.toggle('sandbox', !!this.state.sandbox);
     if (!on) this.setTool(null);
     else this.defaults();

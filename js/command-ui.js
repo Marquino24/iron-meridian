@@ -14,7 +14,7 @@
 import { buildingSvg } from './icons.js';
 import { esc, fmtNum, fmtHours, costHtml, ROLE_LABEL, ROLE_GLYPH, BEATS, ROMAN, bar } from './ui-kit.js';
 import { RESOURCES } from './resources.js';
-import { BUILDINGS, MAX_LEVEL } from './buildings.js';
+import { BUILDINGS } from './buildings.js';
 
 const PERSONALITY_LABEL = { aggressive: 'Aggressive', balanced: 'Balanced', defensive: 'Defensive', expansionist: 'Expansionist' };
 
@@ -354,12 +354,12 @@ export class CommandUI {
         <div class="recruit-main">
           <span class="unit-glyph">${buildingSvg(k)}</span>
           <span class="unit-name">${esc(B.name(k))}</span>
-          <span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : job?.type === k && i === job.level ? 'next' : ''}"></i>`).join('')}</span>
+          ${lv > 3 || (job?.type === k && job.level > 3) ? `<span class="lvl-badge" title="Level ${lv}">${ROMAN[lv]}${job?.type === k ? ` → ${ROMAN[job.level]}` : ''}</span>` : `<span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : job?.type === k && i === job.level ? 'next' : ''}"></i>`).join('')}</span>`}
         </div>
-        <div class="recruit-stats">${lv < MAX_LEVEL ? `Level ${ROMAN[lv + 1]}: ${esc(B.describe(k, lv + 1))}` : `Max level: ${esc(B.describe(k, lv))}`}</div>
-        ${lv < MAX_LEVEL ? `<div class="recruit-cost">${costHtml(c.cost, E.get(me), E.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
+        <div class="recruit-stats">${lv < B.maxLevel() ? `Level ${ROMAN[lv + 1]}: ${esc(B.describe(k, lv + 1))}` : `Max level: ${esc(B.describe(k, lv))}`}</div>
+        ${lv < B.maxLevel() ? `<div class="recruit-cost">${costHtml(c.cost, E.get(me), E.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
         <div class="recruit-act">${c.ok ? '' : `<span class="why">${esc(c.reason)}</span>`}
-          ${lv < MAX_LEVEL ? `<button type="button" class="btn small" data-cmd="build" data-type="${k}" ${c.ok && afford ? '' : 'disabled'}>${lv ? 'Upgrade' : 'Build'}</button>` : ''}</div>
+          ${lv < B.maxLevel() ? `<button type="button" class="btn small" data-cmd="build" data-type="${k}" ${c.ok && afford ? '' : 'disabled'}>${lv ? 'Upgrade' : 'Build'}</button>` : ''}</div>
       </li>`;
     }).join('');
     const current = job ? `<div class="section-title">UNDER CONSTRUCTION</div>

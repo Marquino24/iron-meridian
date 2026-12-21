@@ -20,7 +20,7 @@ import { MinHeap, TERRAIN } from './map.js';
 import { unproject } from './projection.js';
 import { rosterFor, makeUnit, levelStats } from './units.js';
 import { colonyOf } from './colonies.js';
-import { UNIT_REQUIREMENT, TRAIN_FACTOR } from './buildings.js';
+import { UNIT_REQUIREMENT, trainFactor } from './buildings.js';
 
 /** Hours to board or leave transports. */
 export const EMBARK_HOURS = 6;
@@ -511,7 +511,7 @@ export class Armies {
     const [building, need] = UNIT_REQUIREMENT[t.role];
     const B = this.buildings;
     const have = B ? B.level(provinceId, building) : need;
-    const hours = Math.round(t.build * TRAIN_FACTOR[have] * (this.research?.trainTimeMult(p.owner) ?? 1));
+    const hours = Math.round(t.build * trainFactor(have) * (this.research?.trainTimeMult(p.owner) ?? 1));
     if (t.role === 'nav' && !p.seaNeighbors.length) return { ok: false, reason: 'Needs a coast', hours };
     if (have < need) return { ok: false, reason: `Needs ${B.name(building)} ${['', 'I', 'II', 'III'][need]}`, hours };
     if (!opts.ignoreCost && !this.economy.canAfford(p.owner, t.cost)) return { ok: false, reason: 'Not enough resources', hours };

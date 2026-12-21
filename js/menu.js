@@ -37,8 +37,8 @@ export class Screens {
       const a = b.dataset.menu;
       // The very first single-player game offers the tutorial (main.js).
       if (a === 'single' && this.actions.offerTutorial?.()) return;
-      if (a === 'single' || a === 'sandbox') this.setMode(a);
-      if (a === 'single' || a === 'sandbox') this.show('era');
+      if (a === 'single' || a === 'sandbox' || a === 'ultra') this.setMode(a);
+      if (a === 'single' || a === 'sandbox' || a === 'ultra') this.show('era');
       if (a === 'settings') this.show('settings');
       if (a === 'resume') this.actions.resume();
       if (a === 'continue') this.actions.continueGame?.();
@@ -55,11 +55,13 @@ export class Screens {
     this.bindSettings();
   }
 
-  /** 'single' or 'sandbox': which kind of game the era → nation screens start. */
+  /** 'single', 'sandbox' or 'ultra' (Ultra Sandbox: a sandbox with no upgrade limits): which game the era → nation screens start. */
   setMode(mode) {
     this.mode = mode;
-    document.body.dataset.mode = mode;
-    for (const el of document.querySelectorAll('.mode-label')) el.textContent = mode === 'sandbox' ? 'SANDBOX' : 'SINGLE PLAYER';
+    // Ultra Sandbox is a sandbox everywhere the page checks (data-mode), plus data-ultra.
+    document.body.dataset.mode = mode === 'ultra' ? 'sandbox' : mode;
+    document.body.dataset.ultra = mode === 'ultra' ? '1' : '';
+    for (const el of document.querySelectorAll('.mode-label')) el.textContent = mode === 'ultra' ? 'ULTRA SANDBOX' : mode === 'sandbox' ? 'SANDBOX' : 'SINGLE PLAYER';
   }
 
   /** Show a screen: 'menu' | 'era' | 'nation' | 'settings' | 'game' | null (launcher). */

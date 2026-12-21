@@ -22,10 +22,17 @@
 import { resourceSet } from './resources.js';
 
 export const MAX_LEVEL = 3;
+/** Ultra Sandbox (step 16): no level limit (this is only a sanity cap). */
+export const ULTRA_MAX_LEVEL = 999;
 export const BUILDING_TYPES = ['farm', 'mine', 'oilwell', 'barracks', 'port', 'fort', 'roads'];
 
-const LEVEL_COST = [1, 2, 3.5];
-const LEVEL_TIME = [1, 1.5, 2];
+// Levels I–III as before; past III (Ultra Sandbox only) each level keeps growing.
+const levelCost = (L) => (L <= 3 ? [1, 2, 3.5][L - 1] : 3.5 * 1.5 ** (L - 3));
+const levelTime = (L) => (L <= 3 ? [1, 1.5, 2][L - 1] : 2 + 0.5 * (L - 3));
+/** A table for levels 0–III, then +half of level III's value per level. */
+const grow = (table) => (L) => (L <= 3 ? table[L] : Math.round(table[3] * (1 + 0.5 * (L - 3))));
+/** A factor for levels 0–III, then 8% closer to `floor` per level. */
+const shrink = (table, floor) => (L) => (L <= 3 ? table[L] : Math.max(floor, table[3] * 0.92 ** (L - 3)));
 
 export const BUILDINGS = {
   farm: { cost: { money: 100, steel: 10 }, hours: 48, glyph: '❦', effect: 'food' },
@@ -52,16 +59,16 @@ export const buildingName = (eraId, type) => (NAMES[eraId] ?? NAMES.modern)[type
 /** Building and level needed per unit role. */
 export const UNIT_REQUIREMENT = { inf: ['barracks', 1], rng: ['barracks', 2], mob: ['barracks', 3], nav: ['port', 1] };
 /** Build-time multiplier by Barracks/Port level. */
-export const TRAIN_FACTOR = [1, 1, 0.85, 0.7];
+export const trainFactor = shrink([1, 1, 0.85, 0.7], 0.2);
 export const FORT_BONUS = 0.25;
-export const ROADS_MOVE = [1, 0.85, 0.7, 0.55];
-export const ROADS_PROD = [1, 1.1, 1.2, 1.3];
+export const roadsMove = shrink([1, 0.85, 0.7, 0.55], 0.15);
+export const roadsProd = (L) => (L <= 3 ? [1, 1.1, 1.2, 1.3][L] : 1.3 + 0.1 * (L - 3));
 
-const FARM = [0, 20, 40, 70];
-const MINE = [0, 10, 20, 35];
-const FACTORY_MONEY = [0, 20, 40, 70];
-const FACTORY_ELEC = [0, 4, 8, 14];
-const OIL = [0, 15, 30, 50];
+const FARM = grow([0, 20, 40, 70]);
+const MINE = grow([0, 10, 20, 35]);
+const FACTORY_MONEY = grow([0, 20, 40, 70]);
+const FACTORY_ELEC = grow([0, 4, 8, 14]);
+const OIL = grow([0, 15, 30, 50]);
 
 const empty = () => ({ farm: 0, mine: 0, oilwell: 0, barracks: 0, port: 0, fort: 0, roads: 0 });
 
@@ -108,16 +115,19 @@ export class Buildings {
     return this.state.provinces.filter((p) => p.owner === nation && (p.isCity || (p.oil && this.set.industrial)));
   }
 
+  /** The highest level any building can reach: III, or no limit in Ultra Sandbox (step 16). */
+  maxLevel() { return this.state.ultra ? ULTRA_MAX_LEVEL : MAX_LEVEL; }
+
   /** Resource cost of a level, limited to this era's resources. */
   costOf(type, level, nation = -1) {
     const m = nation >= 0 ? this.research?.buildCostMult(nation) ?? 1 : 1;
     const c = {};
-    for (const [k, v] of Object.entries(BUILDINGS[type].cost)) if (this.set.keys.includes(k)) c[k] = Math.round(v * LEVEL_COST[level - 1] * m);
+    for (const [k, v] of Object.entries(BUILDINGS[type].cost)) if (this.set.keys.includes(k)) c[k] = Math.round(v * levelCost(level) * m);
     return c;
   }
   hoursOf(type, level, nation = -1) {
     const m = nation >= 0 ? this.research?.buildTimeMult(nation) ?? 1 : 1;
-    return Math.round(BUILDINGS[type].hours * LEVEL_TIME[level - 1] * m);
+    return Math.round(BUILDINGS[type].hours * levelTime(level) * m);
   }
 
   /** Can this province build the next level of `type`? → { ok, reason?, level, cost, hours } */
@@ -125,15 +135,16 @@ export class Buildings {
     const p = this.state.getProvince(pid);
     const level = this.level(pid, type) + 1;
     const owner = p?.owner ?? -1;
-    const out = { ok: false, level, cost: level <= MAX_LEVEL ? this.costOf(type, level, owner) : {}, hours: level <= MAX_LEVEL ? this.hoursOf(type, level, owner) : 0 };
+    const max = this.maxLevel();
+    const out = { ok: false, level, cost: level <= max ? this.costOf(type, level, owner) : {}, hours: level <= max ? this.hoursOf(type, level, owner) : 0 };
     if (!p || p.owner < 0) return { ...out, reason: 'Not yours' };
     if (type === 'oilwell') {
       if (!this.set.industrial) return { ...out, reason: 'From WWI on' };
       if (!p.oil) return { ...out, reason: 'No oil here' };
     } else if (!p.isCity) return { ...out, reason: 'Only in cities' };
     if (type === 'port' && !p.seaNeighbors.length) return { ...out, reason: 'Needs a coast' };
-    if (level > MAX_LEVEL) return { ...out, reason: 'Fully built' };
-    if (this.research && level > this.research.maxBuildingLevel(owner, type)) {
+    if (level > max) return { ...out, reason: 'Fully built' };
+    if (this.research && level > this.research.maxBuildingLevel(owner, type, max)) {
       return { ...out, reason: `Needs ${this.research.unlockerOf(type)?.name ?? 'research'}`, needsTech: this.research.unlockerOf(type)?.id };
     }
     const busy = this.construction.get(pid);
@@ -200,32 +211,32 @@ export class Buildings {
     const b = this.levels.get(p.id);
     const y = {};
     if (!b) return y;
-    if (b.farm) y.food = FARM[b.farm];
+    if (b.farm) y.food = FARM(b.farm);
     if (b.mine) {
-      y.steel = MINE[b.mine];
-      if (this.set.industrial) y.money = FACTORY_MONEY[b.mine];
-      if (this.set.keys.includes('electronics')) y.electronics = FACTORY_ELEC[b.mine];
+      y.steel = MINE(b.mine);
+      if (this.set.industrial) y.money = FACTORY_MONEY(b.mine);
+      if (this.set.keys.includes('electronics')) y.electronics = FACTORY_ELEC(b.mine);
     }
-    if (b.oilwell && this.set.industrial) y.oil = OIL[b.oilwell];
+    if (b.oilwell && this.set.industrial) y.oil = OIL(b.oilwell);
     return y;
   }
 
-  roadsProd(pid) { return ROADS_PROD[this.level(pid, 'roads')]; }
-  roadsMove(pid) { return ROADS_MOVE[this.level(pid, 'roads')]; }
+  roadsProd(pid) { return roadsProd(this.level(pid, 'roads')); }
+  roadsMove(pid) { return roadsMove(this.level(pid, 'roads')); }
   fortBonus(pid) { return 1 + FORT_BONUS * this.level(pid, 'fort'); }
 
   /** Short description of what the next level does. */
   describe(type, level) {
-    const L = Math.min(level, MAX_LEVEL);
+    const L = Math.min(level, this.maxLevel());
     const lbl = this.set.labels;
     switch (type) {
-      case 'farm': return `+${FARM[L]} ${lbl.food.toLowerCase()}/day`;
-      case 'mine': return [`+${MINE[L]} ${lbl.steel.toLowerCase()}`, this.set.industrial && `+${FACTORY_MONEY[L]} money`, lbl.electronics && `+${FACTORY_ELEC[L]} electronics`].filter(Boolean).join(', ') + '/day';
-      case 'oilwell': return `+${OIL[L]} oil/day`;
-      case 'barracks': return [`recruits ${['', 'infantry', '+ ranged', '+ mobile'][L]}`, L > 1 && `${Math.round((1 - TRAIN_FACTOR[L]) * 100)}% faster`].filter(Boolean).join(', ');
-      case 'port': return ['builds ships', L > 1 && `${Math.round((1 - TRAIN_FACTOR[L]) * 100)}% faster`].filter(Boolean).join(', ');
+      case 'farm': return `+${FARM(L)} ${lbl.food.toLowerCase()}/day`;
+      case 'mine': return [`+${MINE(L)} ${lbl.steel.toLowerCase()}`, this.set.industrial && `+${FACTORY_MONEY(L)} money`, lbl.electronics && `+${FACTORY_ELEC(L)} electronics`].filter(Boolean).join(', ') + '/day';
+      case 'oilwell': return `+${OIL(L)} oil/day`;
+      case 'barracks': return [`recruits ${['', 'infantry', '+ ranged', '+ mobile'][Math.min(L, 3)]}`, L > 1 && `${Math.round((1 - trainFactor(L)) * 100)}% faster`].filter(Boolean).join(', ');
+      case 'port': return ['builds ships', L > 1 && `${Math.round((1 - trainFactor(L)) * 100)}% faster`].filter(Boolean).join(', ');
       case 'fort': return `+${Math.round(FORT_BONUS * L * 100)}% defense`;
-      case 'roads': return `+${Math.round((ROADS_PROD[L] - 1) * 100)}% output, ${Math.round((1 - ROADS_MOVE[L]) * 100)}% faster moves`;
+      case 'roads': return `+${Math.round((roadsProd(L) - 1) * 100)}% output, ${Math.round((1 - roadsMove(L)) * 100)}% faster moves`;
       default: return '';
     }
   }
@@ -243,7 +254,7 @@ export class Buildings {
       const p = state.getProvince(pid);
       if (p.owner === state.playerNationId) state.events.emit('feed', {
         kind: 'building', tone: 'good', node: pid,
-        text: `${this.name(job.type)} ${['', 'I', 'II', 'III'][job.level]} completed in ${p.cityName ?? p.name}`,
+        text: `${this.name(job.type)} ${job.level <= 3 ? ['', 'I', 'II', 'III'][job.level] : `level ${job.level}`} completed in ${p.cityName ?? p.name}`,
       });
       this.changed(pid, false); // yields already refreshed above
     }

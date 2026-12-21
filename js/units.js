@@ -102,16 +102,17 @@ for (const r of Object.values(ROSTERS)) {
 /** The roster for an era id (Fictional World uses Modern). */
 export const rosterFor = (eraId) => ROSTERS[eraId] ?? ROSTERS.modern;
 
-/** Stat multiplier per unit level (research raises levels 2 and 3). */
+/** Stat multiplier per unit level (research raises levels 2 and 3; Ultra Sandbox goes on: +15% a level). */
 export const LEVEL_MULT = [1, 1, 1.15, 1.3];
+export const levelMult = (lvl) => (lvl <= 3 ? LEVEL_MULT[Math.max(0, lvl)] : 1.3 + 0.15 * (lvl - 3));
 
 /** A unit type's stats at a level (attack, defense and HP scaled). */
 export const levelStats = (type, lvl = 1) => (lvl <= 1 ? type : {
   ...type,
   lvl,
-  attack: Math.round(type.attack * LEVEL_MULT[lvl] * 10) / 10,
-  defense: Math.round(type.defense * LEVEL_MULT[lvl] * 10) / 10,
-  hp: Math.round(type.hp * LEVEL_MULT[lvl]),
+  attack: Math.round(type.attack * levelMult(lvl) * 10) / 10,
+  defense: Math.round(type.defense * levelMult(lvl) * 10) / 10,
+  hp: Math.round(type.hp * levelMult(lvl)),
 });
 
 /** A fresh unit of a type at full strength. */

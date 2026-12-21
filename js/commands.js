@@ -108,6 +108,8 @@ export const KINDS = {
   },
   // --- Research ---------------------------------------------------------------------------
   'research.start': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => result(sim.research.start(nation, p.tech)) },
+  // Ultra Sandbox (step 16): buy one more level for a unit role.
+  'research.ultra': { valid: (p) => ['inf', 'mob', 'rng', 'nav'].includes(p.role), run: ({ sim, nation }, p) => result(sim.research.buyUltra(nation, p.role)) },
   'research.queue': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => result(sim.research.enqueue(nation, p.tech)) },
   'research.dequeue': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => (sim.research.dequeue(nation, p.tech), done()) },
   'research.cancel': { valid: (p) => str(p.tech), run: ({ sim, nation }, p) => (sim.research.cancel(nation, p.tech), done()) },

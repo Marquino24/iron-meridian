@@ -271,7 +271,7 @@ export class UI {
   renderDeployButton() {
     const n = this.state.getNation(this.pendingNation);
     this.el.deploy.disabled = !n;
-    const verb = document.body.dataset.mode === 'sandbox' ? 'START SANDBOX' : 'ASSUME COMMAND';
+    const verb = document.body.dataset.ultra === '1' ? 'START ULTRA SANDBOX' : document.body.dataset.mode === 'sandbox' ? 'START SANDBOX' : 'ASSUME COMMAND';
     this.el.deploy.textContent = n ? `${verb} — ${n.shortName.toUpperCase()}` : 'SELECT A NATION';
   }
 

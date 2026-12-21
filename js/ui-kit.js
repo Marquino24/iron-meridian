@@ -24,7 +24,15 @@ export function fmtNum(v) {
   return n.toLocaleString('en-US');
 }
 
-export const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
+/** Roman numerals for any level (Ultra Sandbox goes past IV): ROMAN[n]. */
+export function roman(n) {
+  if (!(n > 0)) return '0';
+  if (n >= 4000) return String(n);
+  let out = '';
+  for (const [v, s] of [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { out += s; n -= v; }
+  return out;
+}
+export const ROMAN = new Proxy([], { get: (t, k) => (typeof k === 'string' && /^\d+$/.test(k) ? roman(Number(k)) : t[k]) });
 export const ROLE_LABEL = { inf: 'Infantry', mob: 'Mobile', rng: 'Ranged', nav: 'Naval' };
 /** Unit-role pictures for the current era (inline SVG), read like a map: ROLE_GLYPH.inf. */
 export const ROLE_GLYPH = new Proxy({}, { get: (_, role) => roleIcon(role) });

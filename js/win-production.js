@@ -15,7 +15,7 @@
 
 import { buildingSvg } from './icons.js';
 import { esc, fmtHours, costHtml, ROLE_GLYPH, ROMAN, bar } from './ui-kit.js';
-import { BUILDINGS, MAX_LEVEL, UNIT_REQUIREMENT } from './buildings.js';
+import { BUILDINGS, UNIT_REQUIREMENT } from './buildings.js';
 
 /** Sum of several costs. */
 function addCost(total, cost, n = 1) {
@@ -355,7 +355,7 @@ export class BuildingsWindow extends CityWindowBase {
       const building = job && job.type === type;
       return `<td class="b-cell ${na ? 'na' : ''} ${sel ? 'sel' : ''} ${building ? 'busy' : ''}">
         ${na ? '<span class="dim">—</span>' : `<button type="button" data-cell="${p.id}:${type}" aria-label="${esc(B.name(type))} in ${esc(this.cityName(p))}: level ${lv}">
-          <span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : building && i === job.level ? 'next' : ''}"></i>`).join('')}</span>
+          ${lv > 3 || (building && job.level > 3) ? `<span class="lvl-badge" title="Level ${lv}">${ROMAN[lv]}${building ? `→${ROMAN[job.level]}` : ''}</span>` : `<span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : building && i === job.level ? 'next' : ''}"></i>`).join('')}</span>`}
           ${building ? bar(job.done / job.total, `data-c="${p.id}"`) : ''}</button>`}
       </td>`;
     };
@@ -370,9 +370,9 @@ export class BuildingsWindow extends CityWindowBase {
         const job = B.construction.get(p.id);
         const can = c.ok && this.sim.economy.canAfford(this.me, c.cost);
         detail = `<div class="cell-detail">
-          <div><b>${esc(B.name(type))} ${lv === 0 ? '(new) → I' : lv < MAX_LEVEL ? `${ROMAN[lv]} → ${ROMAN[lv + 1]}` : `${ROMAN[lv]} (max)`}</b> in ${esc(this.cityName(p))}
-            <small>${lv < MAX_LEVEL ? esc(B.describe(type, lv + 1)) : esc(B.describe(type, lv))}</small></div>
-          ${lv < MAX_LEVEL ? `<div class="detail-cost">${costHtml(c.cost, stock, this.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
+          <div><b>${esc(B.name(type))} ${lv === 0 ? '(new) → I' : lv < B.maxLevel() ? `${ROMAN[lv]} → ${ROMAN[lv + 1]}` : `${ROMAN[lv]} (max)`}</b> in ${esc(this.cityName(p))}
+            <small>${lv < B.maxLevel() ? esc(B.describe(type, lv + 1)) : esc(B.describe(type, lv))}</small></div>
+          ${lv < B.maxLevel() ? `<div class="detail-cost">${costHtml(c.cost, stock, this.set)}<span class="cost-chip">⏱ ${fmtHours(c.hours)}</span></div>` : ''}
           ${job && job.type === type ? `<button type="button" class="btn small ghost" data-cancel="${p.id}">Cancel (refund)</button>` : ''}
           ${c.ok ? `<button type="button" class="btn small primary" data-upgrade ${can ? '' : 'disabled'}>${can ? 'Upgrade' : 'Not enough resources'}</button>` : `<span class="why">${esc(c.reason)}</span>`}
         </div>`;

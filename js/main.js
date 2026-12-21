@@ -249,7 +249,8 @@ function focusOverview() {
 
 /** Start a game as nation `id` on the loaded map (the tutorial passes its own difficulty and win condition). */
 function startGame(id, { difficulty = settings.difficulty, victoryConfig = victoryUI.config() } = {}) {
-  state.setSandbox(screens.mode === 'sandbox');
+  state.setSandbox(screens.mode === 'sandbox' || screens.mode === 'ultra');
+  state.setUltra(screens.mode === 'ultra');
   state.setPlayerNation(id);
   buildings.start();
   economy.start();
@@ -695,7 +696,7 @@ async function loadGame(save) {
   if (!era) throw new Error(`Unknown era in this save: ${m.era}`);
   notice(`Loading ${m.nationName}, ${m.eraLabel}…`);
   state.setSpeed(0);
-  screens.setMode(m.sandbox ? 'sandbox' : 'single');
+  screens.setMode(m.ultra ? 'ultra' : m.sandbox ? 'sandbox' : 'single');
   if (era.fictional) loadMap(m.seed); else await loadEra(m.era);
   if (state.map?.era?.id !== m.era) throw new Error('Could not load the map for this save.');
   restore({ state, sim, feed }, save);

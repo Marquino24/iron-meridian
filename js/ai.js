@@ -21,7 +21,6 @@
  */
 
 import { hashSeed } from './map.js';
-import { MAX_LEVEL } from './buildings.js';
 
 export const PERSONALITIES = {
   aggressive: { label: 'Aggressive', warRatio: 1.4, warChance: 0.3, military: 0.65, maxWars: 2, branches: ['mil', 'eco', 'inf'], fort: 0.1, expand: 0.4 },
@@ -302,6 +301,8 @@ export class AI {
     const wants = [];
     const days = (k) => (inc[k] > 0 ? stock[k] / inc[k] : 99);
     const foodShort = days('food') < 6;
+    // Normal games: up to III. Ultra Sandbox: the computer builds on to V (players can go further).
+    const MAX_LEVEL = Math.min(B.maxLevel(), 5);
     for (const p of free) {
       const lv = B.of(p.id);
       const atBorder = border.has(p.id);

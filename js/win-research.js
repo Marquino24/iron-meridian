@@ -94,7 +94,8 @@ export class ResearchWindow {
     const sel = this.selected && R.byId[this.selected];
     return [this.tab, this.selected, R.slots(me), r.active.map((a) => a.id).join(','), r.queue.join(','),
       r.queue.map((q) => R.waitingReason(me, q)).join(','),
-      R.tree.map((t) => R.status(me, t.id)[0]).join(''), sel ? +this.sim.economy.canAfford(me, sel.cost) : ''].join('|');
+      R.tree.map((t) => R.status(me, t.id)[0]).join(''), sel ? +this.sim.economy.canAfford(me, sel.cost) : '',
+      this.state.ultra ? JSON.stringify(R.ultraLevels(me)) + ['inf', 'mob', 'rng', 'nav'].map((r) => +this.sim.economy.canAfford(me, R.ultraCost(me, r))).join('') : ''].join('|');
   }
 
   subtitle() {
@@ -108,8 +109,27 @@ export class ResearchWindow {
       <div class="tabs" role="tablist">
         <button type="button" role="tab" data-rtab="tree" aria-selected="${this.tab === 'tree'}" class="${this.tab === 'tree' ? 'on' : ''}">Tech tree</button>
         <button type="button" role="tab" data-rtab="bonuses" aria-selected="${this.tab === 'bonuses'}" class="${this.tab === 'bonuses' ? 'on' : ''}">Bonuses</button>
+        ${this.state.ultra ? `<button type="button" role="tab" data-rtab="ultra" aria-selected="${this.tab === 'ultra'}" class="${this.tab === 'ultra' ? 'on' : ''}">Ultra upgrades</button>` : ''}
       </div>
-      ${this.tab === 'tree' ? this.treeHtml() + this.detailHtml() : this.bonusesHtml()}`;
+      ${this.tab === 'tree' ? this.treeHtml() + this.detailHtml() : this.tab === 'ultra' && this.state.ultra ? this.ultraHtml() : this.bonusesHtml()}`;
+  }
+
+  /** Ultra Sandbox (step 16): unit levels past 3, one at a time, each dearer than the last. */
+  ultraHtml() {
+    const R = this.R, me = this.me, E = this.sim.economy, A = this.sim.armies;
+    const rows = ['inf', 'mob', 'rng', 'nav'].map((role) => {
+      const t = A.roster.byRole[role];
+      const lv = R.unitLevel(me, role), base = R.effects(me).units[role] ?? 1;
+      const cost = R.ultraCost(me, role);
+      const ready = base >= 3;
+      return `<li class="ultra-row">
+        <div><b>${esc(t?.name ?? role)}</b> <span class="ultra-lv">Lv ${lv}</span>
+          <small>${ready ? `Next: Lv ${lv + 1}, +15% attack, defense and HP` : 'Research its level 3 first, then it goes on from here'}</small></div>
+        ${ready ? `<div class="detail-cost">${costHtml(cost, E.get(me), E.set)}</div>
+          <button type="button" class="btn small" data-ultra="${role}" ${E.canAfford(me, cost) ? '' : 'disabled'}>Upgrade</button>` : ''}
+      </li>`;
+    }).join('');
+    return `<div class="ultra-panel"><p class="setting-note">Ultra Sandbox: no level limit. New recruits come at these levels, and armies resting in a city with Barracks (fleets by a Port) refit to them. Buildings go past level III too.</p><ul class="ultra-list">${rows}</ul></div>`;
   }
 
   slotsHtml() {
@@ -285,6 +305,11 @@ export class ResearchWindow {
     }
     if (d.dequeue) { this.sim.commands.issue('research.dequeue', { tech: d.dequeue }); return true; }
     if (d.cancel) { this.sim.commands.issue('research.cancel', { tech: d.cancel }); return true; }
+    if (d.ultra) {
+      const r = this.sim.commands.issue('research.ultra', { role: d.ultra });
+      this.actions.notice(r.error ?? `${this.sim.armies.roster.byRole[d.ultra]?.name ?? d.ultra} now level ${r.level}`);
+      return true;
+    }
     return false;
   }
 }
